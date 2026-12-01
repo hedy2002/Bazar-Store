@@ -12,7 +12,7 @@ This starter uses Supabase for PostgreSQL, Auth, and product-image storage. Chec
 2. In **Project Settings → Database**, copy the transaction-pooler connection string (port `6543`) to `DATABASE_URL`. Set `DIRECT_URL` to the direct connection or session-pooler connection (port `5432`) for migrations.
 3. In **Project Settings → API**, copy the project URL and publishable/anon key to `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 4. In **Storage**, create a public bucket named `products`. Keep it public-read only; do not add a public upload policy. Set `SUPABASE_SERVICE_ROLE_KEY` on the server so only authorized store owners can upload images.
-5. In **Authentication → URL Configuration**, allow `http://localhost:3000/auth/callback` and your deployed site's `/auth/callback` URL. Configure email sign-in. Retailers and admins use one-time email sign-in links.
+5. In **Authentication → URL Configuration**, allow `http://localhost:3000/auth/callback` and your deployed site's `/auth/callback` URL. In **Authentication → Sign In / Providers → Email**, enable email/password sign-in. Email sign-in links are also available on the login page for passwordless accounts.
 
 ### 2. Run locally in VS Code
 
@@ -21,14 +21,22 @@ This starter uses Supabase for PostgreSQL, Auth, and product-image storage. Chec
 3. In the VS Code terminal, run:
 
    ```powershell
-   npm install
-   npm run db:migrate -- --name init
-   npm run dev
+   npm.cmd install
+   npm.cmd run db:deploy
+   npm.cmd run dev
    ```
 
 4. Open `http://localhost:3000`. The root redirects to `/en`; `/ar` and `/ckb` show the RTL language versions.
-5. Set `ADMIN_EMAILS="Headi.karim@gmail.com"` in `.env` and in the deployment environment, restart the dev server, and sign in with that address. The first sign-in creates the Supabase Auth account; that exact allowlisted address is assigned `STORE_OWNER`, and all other authenticated addresses are `SHOP_OWNER`.
-6. Store owners can access `/admin` to add, edit, deactivate, or delete products, upload images, and manage orders. Shop owners are restricted to catalog browsing, search, B2B ordering, and their own orders.
+5. In Supabase **Authentication → Users**, add a test user with an email and password (or use an existing password-enabled account). Set `ADMIN_EMAILS="Headi.karim@gmail.com"` in `.env` and in the deployment environment, restart the dev server, and create/use that account to test the store-owner route. The matching email is assigned `STORE_OWNER`; other authenticated emails are `SHOP_OWNER`.
+6. Visit `http://localhost:3000/login`, enter the test email and password, and select **Sign in**. Store owners are sent to `/admin`; shop owners are sent to `/en`. Try an incorrect password to confirm the form shows a generic sign-in error. For accounts without a password, use **Email me a sign-in link**.
+7. Store owners can access `/admin` to add, edit, deactivate, or delete products, upload images, and manage orders. Shop owners are restricted to catalog browsing, search, B2B ordering, and their own orders.
+
+### Sign-in and user data
+
+- Supabase Auth manages sign-in sessions and password hashing/verification. Passwords are sent to Supabase Auth over HTTPS and are never stored in the application's Prisma tables or returned to the browser as hashes.
+- PostgreSQL is the application's database. `npm run db:deploy` applies the checked-in Prisma migrations, including the existing `User` profile table (`authUserId`, email, name, and retailer city). Supabase separately manages its `auth.users` table and password credentials; no extra password column or custom bcrypt implementation is needed.
+- Password sign-in currently uses email addresses. Username login and self-service account registration are not configured. Create or invite accounts through Supabase Auth; existing passwordless accounts can continue to use email links.
+- Do not put database credentials, the Supabase service-role key, or passwords in source control. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only.
 
 ### Business features
 
@@ -42,7 +50,7 @@ This starter uses Supabase for PostgreSQL, Auth, and product-image storage. Chec
 - **Custom item requests:** Signed-in retailers can submit requests from the storefront. Admins can filter and update their review status in `/admin`.
 - **Installable PWA:** `/manifest.webmanifest`, 192/512 PNG icons, and `/sw.js` provide install metadata and an offline fallback. Private API responses are never cached. On Android use the browser's Install option; on iOS use Safari's **Add to Home Screen**. Offline mode only provides the fallback page; catalog, sign-in, and order actions require a connection.
 
-The public catalog endpoint supports pagination and search: `GET /api/products?locale=en&limit=24&cursor=...&q=cable`. Sign-in uses Supabase email links. `POST /api/users/me` saves a shop owner's delivery city. `POST /api/orders` accepts `{ "locale": "en", "items": [{ "productId": "...", "quantity": 1 }] }` and creates a pending order using database prices and costs. Payment processing, inventory reservation/decrement, and fulfillment still need to be added before accepting paid live orders.
+The public catalog endpoint supports pagination and search: `GET /api/products?locale=en&limit=24&cursor=...&q=cable`. Sign-in uses Supabase email/password or an optional email link. `POST /api/users/me` saves a shop owner's delivery city. `POST /api/orders` accepts `{ "locale": "en", "items": [{ "productId": "...", "quantity": 1 }] }` and creates a pending order using database prices and costs. Payment processing, inventory reservation/decrement, and fulfillment still need to be added before accepting paid live orders.
 
 ### 3. Push to GitHub and deploy on Vercel
 
@@ -64,12 +72,12 @@ The public catalog endpoint supports pagination and search: `GET /api/products?l
 
 ## Useful commands
 
-- `npm run dev` — local development server
-- `npm run build` — generate Prisma Client and build Next.js
-- `npm run lint` — run ESLint with the Next.js configuration
-- `npm run typecheck` — run TypeScript checks
-- `npm run db:migrate -- --name change_name` — create/apply a local migration
-- `npm run db:deploy` — apply committed migrations to the configured database
-- `npm run db:studio` — inspect and edit database records
+- `npm.cmd run dev` — local development server
+- `npm.cmd run build` — generate Prisma Client and build Next.js
+- `npm.cmd run lint` — run ESLint with the Next.js configuration
+- `npm.cmd run typecheck` — run TypeScript checks
+- `npm.cmd run db:migrate -- --name change_name` — create/apply a local migration
+- `npm.cmd run db:deploy` — apply committed migrations to the configured database
+- `npm.cmd run db:studio` — inspect and edit database records
 
 Keep credentials private, use Supabase Row Level Security for any direct client-side database access, and review free-tier quotas before importing a large catalog or launching publicly.
