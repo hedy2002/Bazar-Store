@@ -22,7 +22,19 @@ export function LoginForm() {
         password,
       });
       if (error) {
-        setMessage("Sign-in failed. Check your email and password and try again.");
+        const code = error.code ?? `http_${error.status ?? "unknown"}`;
+        console.error("Supabase password sign-in failed.", {
+          status: error.status,
+          code,
+          message: error.message,
+        });
+        if (error.code === "email_not_confirmed") {
+          setMessage("Confirm your email address before signing in.");
+        } else if (error.code === "invalid_credentials" || error.status === 400) {
+          setMessage("Sign-in failed. Check your email and password, and confirm the account is password-enabled.");
+        } else {
+          setMessage(`Supabase Auth error (${code}). Check the project's email sign-in settings.`);
+        }
         return;
       }
 
