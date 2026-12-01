@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 
 const locales = ["en", "ar", "ckb"] as const;
 type Locale = (typeof locales)[number];
@@ -65,20 +66,33 @@ export function AdminProductManager({ token }: { token: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (): Promise<AdminProduct[]> => {
     const response = await fetch("/api/admin/products", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not load products.");
-    setProducts(result.products);
+    return result.products;
   }, [token]);
 
+  const refreshProducts = useCallback(async () => {
+    setProducts(await loadProducts());
+    setError("");
+  }, [loadProducts]);
+
   useEffect(() => {
-    void loadProducts().catch((cause: unknown) => {
-      setError(cause instanceof Error ? cause.message : "Could not load products.");
-    });
+    let active = true;
+    void loadProducts()
+      .then((loadedProducts) => {
+        if (active) setProducts(loadedProducts);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load products.");
+      });
+    return () => {
+      active = false;
+    };
   }, [loadProducts]);
 
   function editProduct(product: AdminProduct) {
@@ -165,7 +179,7 @@ export function AdminProductManager({ token }: { token: string }) {
       setNotice(editingId ? "Product updated." : "Product created.");
       setEditingId(null);
       setForm(emptyForm());
-      await loadProducts();
+      await refreshProducts();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save product.");
     } finally {
@@ -187,7 +201,7 @@ export function AdminProductManager({ token }: { token: string }) {
       if (!response.ok) throw new Error(result.error ?? "Could not delete product.");
       setNotice("Product deleted.");
       if (editingId === product.id) cancelEdit();
-      await loadProducts();
+      await refreshProducts();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete product.");
     }
@@ -228,7 +242,14 @@ export function AdminProductManager({ token }: { token: string }) {
               <article key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 p-3">
                 <div className="flex min-w-0 items-center gap-3">
                   {product.imageUrl ? (
-                    <img src={product.imageUrl} alt="" className="h-14 w-14 rounded-lg object-cover" />
+                    <Image
+                      src={product.imageUrl}
+                      alt=""
+                      width={56}
+                      height={56}
+                      unoptimized
+                      className="h-14 w-14 rounded-lg object-cover"
+                    />
                   ) : (
                     <div className="h-14 w-14 rounded-lg bg-cream" />
                   )}

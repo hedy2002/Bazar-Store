@@ -34,7 +34,7 @@ This starter uses Supabase for PostgreSQL, Auth, and product-image storage. Chec
 ### Sign-in and user data
 
 - Supabase Auth manages sign-in sessions and password hashing/verification. Passwords are sent to Supabase Auth over HTTPS and are never stored in the application's Prisma tables or returned to the browser as hashes.
-- PostgreSQL is the application's database. `npm run db:deploy` applies the checked-in Prisma migrations, including the existing `User` profile table (`authUserId`, email, name, and retailer city). Supabase separately manages its `auth.users` table and password credentials; no extra password column or custom bcrypt implementation is needed.
+- PostgreSQL is the application's database. `npm.cmd run db:deploy` applies the checked-in Prisma migrations, including the existing `User` profile table (`authUserId`, email, name, and retailer city). Supabase separately manages its `auth.users` table and password credentials; no extra password column or custom bcrypt implementation is needed.
 - Password sign-in currently uses email addresses. Username login and self-service account registration are not configured. Create or invite accounts through Supabase Auth; existing passwordless accounts can continue to use email links.
 - Do not put database credentials, the Supabase service-role key, or passwords in source control. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only.
 
@@ -68,7 +68,7 @@ The public catalog endpoint supports pagination and search: `GET /api/products?l
 2. In Vercel, import the GitHub repository and select the Next.js defaults.
 3. Add `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PRODUCT_IMAGES_BUCKET`, and `ADMIN_EMAILS` under the Vercel project's **Settings → Environment Variables** for Production (and Preview if desired). `DIRECT_URL` is only needed on the machine that runs migrations. Never commit `.env` or `.env.local`, expose database credentials, or expose the service-role key to the browser.
 4. Deploy. Vercel will build the app; subsequent pushes to `main` trigger production deployments, while other branches create previews.
-5. Before deploying a schema change, run `npm run db:deploy` locally against the production database after reviewing the committed Prisma migration. Vercel builds do not run migrations automatically.
+5. Before deploying a schema change, run `npm.cmd run db:deploy` locally against the production database after reviewing the committed Prisma migration. Vercel builds do not run migrations automatically.
 
 ## Useful commands
 

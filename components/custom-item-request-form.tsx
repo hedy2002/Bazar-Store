@@ -63,6 +63,9 @@ const labels: Record<StoreLocale, {
 
 export function CustomItemRequestForm({ locale }: { locale: StoreLocale }) {
   const copy = labels[locale];
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
   const [token, setToken] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole | null>(null);
   const [itemName, setItemName] = useState("");
@@ -72,34 +75,39 @@ export function CustomItemRequestForm({ locale }: { locale: StoreLocale }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const syncRole = async (accessToken: string | null) => {
-        setToken(accessToken);
-        setRole(null);
-        if (!accessToken) return;
-        const response = await fetch("/api/users/me", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          cache: "no-store",
-        });
-        if (!response.ok) throw new Error("Could not verify your shop role.");
-        const result = await response.json();
-        setRole(result.role === "STORE_OWNER" || result.role === "SHOP_OWNER" ? result.role : null);
-      };
-      supabase.auth.getSession()
-        .then(({ data }) => syncRole(data.session?.access_token ?? null))
-        .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not read your sign-in."));
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        void syncRole(session?.access_token ?? null).catch((error: unknown) => {
-          setMessage(error instanceof Error ? error.message : "Could not verify your shop role.");
-        });
+    if (!supabaseConfigured) return;
+
+    let active = true;
+    const supabase = createSupabaseBrowserClient();
+    const syncRole = async (accessToken: string | null) => {
+      if (!active) return;
+      setToken(accessToken);
+      setRole(null);
+      if (!accessToken) return;
+      const response = await fetch("/api/users/me", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
       });
-      return () => listener.subscription.unsubscribe();
-    } catch (error) {
-      console.error("Could not initialize retailer sign-in.", error);
-      setMessage("Sign-in is not configured yet.");
-    }
-  }, []);
+      if (!response.ok) throw new Error("Could not verify your shop role.");
+      const result = await response.json();
+      if (!active) return;
+      setRole(result.role === "STORE_OWNER" || result.role === "SHOP_OWNER" ? result.role : null);
+    };
+    supabase.auth.getSession()
+      .then(({ data }) => syncRole(data.session?.access_token ?? null))
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Could not read your sign-in.");
+      });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncRole(session?.access_token ?? null).catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Could not verify your shop role.");
+      });
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [supabaseConfigured]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -170,6 +178,8 @@ export function CustomItemRequestForm({ locale }: { locale: StoreLocale }) {
               {message && <p role="status" className="text-sm text-ink/70">{message}</p>}
             </div>
           </form>
+        ) : !supabaseConfigured ? (
+          <p className="mt-5 text-sm text-ink/70">Sign-in is not configured yet.</p>
         ) : token ? (
           <p className="mt-5 text-sm text-ink/70">Verifying account permissions…</p>
         ) : (

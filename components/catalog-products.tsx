@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type { CatalogProduct, StoreLocale } from "@/lib/catalog";
@@ -84,11 +85,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
 
   useEffect(() => {
     const query = search.trim();
-    if (!query) {
-      setProducts(initialProducts);
-      setNextCursor(initialCursor);
-      return;
-    }
+    if (!query) return;
 
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -109,7 +106,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
       active = false;
       window.clearTimeout(timer);
     };
-  }, [initialCursor, initialProducts, locale, search]);
+  }, [locale, search]);
 
   const visibleProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -185,7 +182,14 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
         <input
           aria-label={labels.search}
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            const value = event.target.value;
+            setSearch(value);
+            if (!value.trim()) {
+              setProducts(initialProducts);
+              setNextCursor(initialCursor);
+            }
+          }}
           placeholder={labels.search}
           className="w-full bg-transparent text-ink outline-none placeholder:text-ink/45"
         />
@@ -197,7 +201,14 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
             <article key={product.id} className="group min-w-0">
               <div className={`relative flex aspect-[4/4.5] items-center justify-center overflow-hidden rounded-2xl ${["bg-[#d9e2d4]", "bg-[#ead8c3]", "bg-[#e2dce9]", "bg-[#e9e5c9]"][index % 4]}`}>
                 {product.imageUrl ? (
-                  <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+                  <Image
+                    src={product.imageUrl}
+                    alt={product.name}
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 25vw"
+                    unoptimized
+                    className="object-cover"
+                  />
                 ) : (
                   <>
                     <div className="absolute h-36 w-36 rounded-full border border-white/60 transition-transform duration-500 group-hover:scale-125 sm:h-48 sm:w-48" />

@@ -238,6 +238,7 @@ export default async function StorePage({
         </div>
 
         <CatalogProducts
+          key={selectedLocale}
           locale={selectedLocale}
           initialProducts={products}
           initialCursor={nextCursor}

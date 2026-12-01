@@ -55,6 +55,19 @@ function money(cents: number, currency: string) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
 
+async function fetchAdminData(token: string, city: string) {
+  const suffix = city ? `?city=${encodeURIComponent(city)}` : "";
+  const headers = { Authorization: `Bearer ${token}` };
+  const [orderResponse, requestResponse] = await Promise.all([
+    fetch(`/api/admin/orders${suffix}`, { headers, cache: "no-store" }),
+    fetch(`/api/admin/item-requests${suffix}`, { headers, cache: "no-store" }),
+  ]);
+  const [orderBody, requestBody] = await Promise.all([orderResponse.json(), requestResponse.json()]);
+  if (!orderResponse.ok) throw new Error(orderBody.error ?? "Could not load orders.");
+  if (!requestResponse.ok) throw new Error(requestBody.error ?? "Could not load item requests.");
+  return { orders: orderBody.orders as AdminOrder[], requests: requestBody.requests as AdminItemRequest[] };
+}
+
 export function AdminDashboard() {
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -78,27 +91,35 @@ export function AdminDashboard() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const loadData = useCallback(async () => {
+  const refreshData = useCallback(async () => {
     if (!token) return;
-    setError("");
     try {
-      const suffix = city ? `?city=${encodeURIComponent(city)}` : "";
-      const headers = { Authorization: `Bearer ${token}` };
-      const [orderResponse, requestResponse] = await Promise.all([
-        fetch(`/api/admin/orders${suffix}`, { headers, cache: "no-store" }),
-        fetch(`/api/admin/item-requests${suffix}`, { headers, cache: "no-store" }),
-      ]);
-      const [orderBody, requestBody] = await Promise.all([orderResponse.json(), requestResponse.json()]);
-      if (!orderResponse.ok) throw new Error(orderBody.error ?? "Could not load orders.");
-      if (!requestResponse.ok) throw new Error(requestBody.error ?? "Could not load item requests.");
-      setOrders(orderBody.orders);
-      setRequests(requestBody.requests);
+      const data = await fetchAdminData(token, city);
+      setOrders(data.orders);
+      setRequests(data.requests);
+      setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load admin data.");
     }
   }, [city, token]);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void fetchAdminData(token, city)
+      .then((data) => {
+        if (!active) return;
+        setOrders(data.orders);
+        setRequests(data.requests);
+        setError("");
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load admin data.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [city, token]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,7 +180,7 @@ export function AdminDashboard() {
     });
     const result = await response.json();
     if (!response.ok) setError(result.error ?? "Could not update order.");
-    else await loadData();
+    else await refreshData();
   }
 
   async function updateRequest(id: string, status: ItemRequestStatus) {
@@ -171,7 +192,7 @@ export function AdminDashboard() {
     });
     const result = await response.json();
     if (!response.ok) setError(result.error ?? "Could not update request.");
-    else await loadData();
+    else await refreshData();
   }
 
   async function signOut() {
