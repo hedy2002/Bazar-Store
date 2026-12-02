@@ -189,7 +189,7 @@ export default async function StorePage({
           <Link href={getLocaleHref(selectedLocale, "/orders")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
             {copy.ordersLink}
           </Link>
-          <Link href={getLocaleHref(selectedLocale, "/login")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
+          <Link href={getLocaleHref(selectedLocale, "/login")} className="inline-flex min-h-11 items-center rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold text-ink/70 transition hover:bg-white hover:text-forest sm:min-h-0 sm:rounded-none sm:border-0 sm:px-0 sm:py-0">
             {copy.signInLink}
           </Link>
           <Link href={getLocaleHref(selectedLocale, "/orders")} className="inline-flex min-h-11 items-center rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold transition hover:bg-white">
