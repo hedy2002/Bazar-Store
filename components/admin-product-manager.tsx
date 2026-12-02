@@ -292,7 +292,7 @@ export function AdminProductManager({
       setNotice("");
       return;
     }
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) {
+    if (editingId && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) {
       setError(labels.slugInvalid);
       setNotice("");
       return;
@@ -434,7 +434,7 @@ export function AdminProductManager({
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="sm:col-span-2 text-sm font-medium">{labels.slug}
             <input
-              required
+              required={Boolean(editingId)}
               value={form.slug}
               onChange={(event) => {
                 const value = event.target.value;

@@ -32,6 +32,17 @@ function requiredText(value: unknown, label: string, maximum = 500) {
   return value.trim();
 }
 
+function slugifyProductName(name: string) {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120)
+    .replace(/-+$/g, "");
+}
+
 function integer(value: unknown, label: string) {
   if (
     typeof value !== "number" ||
@@ -86,13 +97,11 @@ function specifications(value: unknown): Prisma.InputJsonValue | typeof Prisma.J
   return parsed as Prisma.InputJsonObject;
 }
 
-export function parseAdminProductInput(value: unknown): AdminProductInput {
+export function parseAdminProductInput(
+  value: unknown,
+  options: { generateInvalidSlug?: boolean } = {},
+): AdminProductInput {
   if (!isRecord(value)) throw new Error("Product details must be an object.");
-
-  const slug = requiredText(value.slug, "Slug", 120);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    throw new Error("Slug must use lowercase letters, numbers, and hyphens.");
-  }
 
   const currency = requiredText(value.currency, "Currency", 3).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Currency must be a 3-letter code.");
@@ -142,6 +151,22 @@ export function parseAdminProductInput(value: unknown): AdminProductInput {
       description: typeof description === "string" && description.trim() ? description.trim() : null,
     };
   });
+
+  const providedSlug = typeof value.slug === "string" ? value.slug.trim() : "";
+  const slugIsValid = providedSlug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(providedSlug);
+  if (!options.generateInvalidSlug) {
+    const slug = requiredText(value.slug, "Slug", 120);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      throw new Error("Slug must use lowercase letters, numbers, and hyphens.");
+    }
+  }
+  const nameForSlug = translations.find((translation) => translation.locale === "en")?.name
+    || translations.find((translation) => translation.locale === "ar")?.name
+    || translations.find((translation) => translation.locale === "ckb")?.name
+    || "";
+  const slug = slugIsValid
+    ? providedSlug
+    : slugifyProductName(nameForSlug) || `item-${Date.now()}`;
 
   return {
     slug,

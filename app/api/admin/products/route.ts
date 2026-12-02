@@ -290,6 +290,48 @@ export async function GET(request: NextRequest) {
   }
 }
 
+async function createProductWithUniqueSlug(productInput: AdminProductInput) {
+  let suffix = 1;
+  while (true) {
+    const slugSuffix = suffix === 1 ? "" : `-${suffix}`;
+    const slug = suffix === 1
+      ? productInput.slug
+      : `${productInput.slug.slice(0, 120 - slugSuffix.length).replace(/-+$/g, "")}${slugSuffix}`;
+    const existing = await prisma.product.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+    if (existing) {
+      suffix += 1;
+      continue;
+    }
+
+    try {
+      return await prisma.product.create({
+        data: {
+          ...productInput,
+          slug,
+          translations: { create: productInput.translations },
+        },
+        include: { translations: true },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002" &&
+        (
+          (typeof error.meta?.target === "string" && error.meta.target.toLowerCase().includes("slug")) ||
+          (Array.isArray(error.meta?.target) && error.meta.target.includes("slug"))
+        )
+      ) {
+        suffix += 1;
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
 export async function POST(request: NextRequest) {
   const user = await getRequestUser(request);
   if (!user) return NextResponse.json({ error: "Sign in as an administrator." }, { status: 401 });
@@ -306,7 +348,7 @@ export async function POST(request: NextRequest) {
 
       let productInput: AdminProductInput;
       try {
-        productInput = parseAdminProductInput(body);
+        productInput = parseAdminProductInput(body, { generateInvalidSlug: true });
       } catch (error) {
         return NextResponse.json(
           { error: error instanceof Error ? error.message : "Product details are invalid." },
@@ -314,21 +356,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      try {
-        const product = await prisma.product.create({
-          data: {
-            ...productInput,
-            translations: { create: productInput.translations },
-          },
-          include: { translations: true },
-        });
-        return NextResponse.json({ product }, { status: 201 });
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-          return NextResponse.json({ error: "A product with that slug already exists." }, { status: 409 });
-        }
-        throw error;
-      }
+      const product = await createProductWithUniqueSlug(productInput);
+      return NextResponse.json({ product }, { status: 201 });
     }
 
     const formData = await request.formData();
