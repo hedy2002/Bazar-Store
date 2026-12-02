@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { storeLocales, type StoreLocale } from "@/lib/catalog";
 
+export const maxProductImages = 12;
+
 export type AdminProductInput = {
   slug: string;
   priceCents: number;
@@ -8,6 +10,7 @@ export type AdminProductInput = {
   stock: number;
   currency: string;
   imageUrl: string | null;
+  imageUrls: string[];
   active: boolean;
   specifications: Prisma.InputJsonValue | typeof Prisma.JsonNull;
   translations: {
@@ -88,17 +91,28 @@ export function parseAdminProductInput(value: unknown): AdminProductInput {
   const currency = requiredText(value.currency, "Currency", 3).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Currency must be a 3-letter code.");
 
-  let imageUrl: string | null = null;
-  if (value.imageUrl !== null && value.imageUrl !== undefined && value.imageUrl !== "") {
-    if (typeof value.imageUrl !== "string") throw new Error("Image URL must be a string.");
-    try {
-      const url = new URL(value.imageUrl);
-      if (url.protocol !== "https:") throw new Error();
-      imageUrl = url.toString();
-    } catch {
-      throw new Error("Image URL must be an HTTPS URL.");
-    }
+  const rawImageUrls = value.imageUrls === undefined
+    ? value.imageUrl === null || value.imageUrl === undefined || value.imageUrl === ""
+      ? []
+      : [value.imageUrl]
+    : value.imageUrls;
+  if (!Array.isArray(rawImageUrls)) throw new Error("Product images must be a list of HTTPS URLs.");
+  if (rawImageUrls.length > maxProductImages) {
+    throw new Error(`Add no more than ${maxProductImages} product images.`);
   }
+  const imageUrls = rawImageUrls.map((image, index) => {
+    if (typeof image !== "string" || !image.trim()) {
+      throw new Error(`Image ${index + 1} must be an HTTPS URL.`);
+    }
+    try {
+      const url = new URL(image);
+      if (url.protocol !== "https:") throw new Error();
+      return url.toString();
+    } catch {
+      throw new Error(`Image ${index + 1} must be an HTTPS URL.`);
+    }
+  });
+  const imageUrl = imageUrls[0] ?? null;
 
   if (typeof value.active !== "boolean") throw new Error("Active must be true or false.");
   const translationValues = value.translations;
@@ -130,6 +144,7 @@ export function parseAdminProductInput(value: unknown): AdminProductInput {
     stock: integer(value.stock, "Stock"),
     currency,
     imageUrl,
+    imageUrls,
     active: value.active,
     specifications: specifications(value.specifications),
     translations,

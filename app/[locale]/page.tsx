@@ -41,6 +41,8 @@ const content: Record<
     instagramLabel: string;
     instagramDescription: string;
     stock: string;
+    previousImage: string;
+    nextImage: string;
     footer: string;
   }
 > = {
@@ -76,6 +78,8 @@ const content: Record<
     instagramLabel: "Visit Fox Design on Instagram",
     instagramDescription: "See more products and updates from Fox Design.",
     stock: "Stock",
+    previousImage: "Previous image",
+    nextImage: "Next image",
     footer: "Thoughtful finds for everyday life.",
   },
   ar: {
@@ -109,6 +113,8 @@ const content: Record<
     instagramLabel: "زيارة Fox Design على إنستغرام",
     instagramDescription: "شاهد المزيد من المنتجات والتحديثات من Fox Design.",
     stock: "المخزون",
+    previousImage: "الصورة السابقة",
+    nextImage: "الصورة التالية",
     footer: "اختيارات مميزة للحياة اليومية.",
   },
   ckb: {
@@ -142,6 +148,8 @@ const content: Record<
     instagramLabel: "Fox Design لە ئینستاگرام ببینە",
     instagramDescription: "بۆ بینینی بەرهەم و نوێکارییەکانی Fox Design سەردانی بکە.",
     stock: "کۆگا",
+    previousImage: "وێنەی پێشوو",
+    nextImage: "وێنەی دواتر",
     footer: "شتە جوانەکان بۆ ژیانی ڕۆژانە.",
   },
 };
@@ -170,21 +178,21 @@ export default async function StorePage({
         {copy.announcement}
       </div>
 
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+      <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-8 sm:py-5">
         <Link href={`/${selectedLocale}`} className="text-2xl font-black tracking-[-0.08em] text-forest">
           bazar<span className="text-lime">.</span>
         </Link>
 
         <LocaleSwitcher locale={selectedLocale} />
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Link href={getLocaleHref(selectedLocale, "/orders")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
             {copy.ordersLink}
           </Link>
           <Link href={getLocaleHref(selectedLocale, "/login")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
             {copy.signInLink}
           </Link>
-          <Link href={getLocaleHref(selectedLocale, "/orders")} className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold transition hover:bg-white">
+          <Link href={getLocaleHref(selectedLocale, "/orders")} className="inline-flex min-h-11 items-center rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold transition hover:bg-white">
             {copy.cart}
           </Link>
         </div>

@@ -60,8 +60,8 @@ export function RetailerOrders() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-5 py-10 sm:px-8">
-      <Link href="/en" className="text-sm font-semibold text-forest underline">← Storefront</Link>
+    <main className="mx-auto min-h-screen max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+      <Link href="/en" className="inline-flex min-h-11 items-center text-sm font-semibold text-forest underline">← Storefront</Link>
       <h1 className="mt-5 text-3xl font-semibold">Your orders</h1>
       {message && (
         <p className="mt-6 rounded-2xl bg-white p-5 text-sm text-ink/70">
@@ -70,9 +70,9 @@ export function RetailerOrders() {
       )}
       <div className="mt-6 space-y-3">
         {orders.map((order) => (
-          <article key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5">
+          <article key={order.id} className="flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-4 sm:p-5">
             <div>
-              <p className="font-semibold">Order {order.id.slice(-8)}</p>
+              <p className="break-words font-semibold">Order {order.id.slice(-8)}</p>
               <p className="mt-1 text-sm text-ink/55">
                 {new Date(order.createdAt).toLocaleDateString()} · {cities[order.deliveryCity]}
               </p>
@@ -82,7 +82,7 @@ export function RetailerOrders() {
                 <p className="font-semibold">{new Intl.NumberFormat("en-US", { style: "currency", currency: order.currency }).format(order.totalCents / 100)}</p>
                 <p className="mt-1 text-xs text-ink/55">{statuses[order.status] ?? order.status}</p>
               </div>
-              <Link href={`/orders/${order.id}/invoice`} className="rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold">Invoice</Link>
+              <Link href={`/orders/${order.id}/invoice`} className="inline-flex min-h-11 items-center rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold">Invoice</Link>
             </div>
           </article>
         ))}

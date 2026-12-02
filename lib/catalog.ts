@@ -11,6 +11,7 @@ export type CatalogProduct = {
   priceCents: number;
   currency: string;
   imageUrl: string | null;
+  imageUrls: string[];
   specifications: Record<string, string | number | boolean> | null;
   stock: number;
   name: string;
@@ -79,6 +80,11 @@ export async function getCatalogProducts(
         priceCents: product.priceCents,
         currency: product.currency,
         imageUrl: product.imageUrl,
+        imageUrls: product.imageUrls.length
+          ? product.imageUrls
+          : product.imageUrl
+            ? [product.imageUrl]
+            : [],
         specifications: getSpecifications(product.specifications),
         stock: product.stock,
         name: translation.name,

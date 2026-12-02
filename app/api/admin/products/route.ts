@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { canManageProducts, getRequestUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { storeLocales, type StoreLocale } from "@/lib/catalog";
-import { parseAdminProductInput, type AdminProductInput } from "@/lib/admin-products";
+import { maxProductImages, parseAdminProductInput, type AdminProductInput } from "@/lib/admin-products";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,7 +15,7 @@ const maxUploadBytes = 4 * 1024 * 1024;
 const maxRows = 5000;
 const locales = storeLocales;
 const baseHeaders = ["slug", "priceCents", "costPriceCents", "stock", "currency", "imageUrl", "active"];
-const exportHeaders = [...baseHeaders, "specifications"];
+const exportHeaders = [...baseHeaders, "imageUrls", "specifications"];
 
 type ImportProduct = {
   slug: string;
@@ -24,6 +24,7 @@ type ImportProduct = {
   stock: number;
   currency: string;
   imageUrl: string | null;
+  imageUrls: string[];
   active: boolean;
   specifications: string | null;
   specificationsProvided: boolean;
@@ -127,7 +128,10 @@ async function parseImport(file: File): Promise<ImportProduct[]> {
       }
     }
 
-    const get = (column: string) => text(row.getCell(headerIndexes.get(column)!).value);
+    const get = (column: string) => {
+      const index = headerIndexes.get(column);
+      return index ? text(row.getCell(index).value) : "";
+    };
     const slug = get("slug");
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
       throw new Error(`Row ${rowNumber}: slug must use lowercase letters, numbers, and hyphens.`);
@@ -138,16 +142,37 @@ async function parseImport(file: File): Promise<ImportProduct[]> {
     const currency = get("currency").toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Row ${rowNumber}: currency must be a 3-letter code.`);
     const imageText = get("imageUrl");
-    let imageUrl: string | null = null;
-    if (imageText) {
+    let rawImageUrls: unknown;
+    if (headerIndexes.has("imageUrls")) {
       try {
-        const parsed = new URL(imageText);
-        if (parsed.protocol !== "https:") throw new Error();
-        imageUrl = parsed.toString();
+        const imageUrlsText = get("imageUrls");
+        rawImageUrls = imageUrlsText ? JSON.parse(imageUrlsText) : imageText ? [imageText] : [];
       } catch {
-        throw new Error(`Row ${rowNumber}: imageUrl must be an HTTPS URL.`);
+        throw new Error(`Row ${rowNumber}: imageUrls must be a JSON array.`);
       }
+    } else {
+      rawImageUrls = imageText ? [imageText] : [];
     }
+    if (!Array.isArray(rawImageUrls)) {
+      throw new Error(`Row ${rowNumber}: imageUrls must be a JSON array.`);
+    }
+    const imageValues: unknown[] = rawImageUrls;
+    if (imageValues.length > maxProductImages) {
+      throw new Error(`Row ${rowNumber}: use no more than ${maxProductImages} product images.`);
+    }
+    const imageUrls = imageValues.map((image, index) => {
+      if (typeof image !== "string" || !image.trim()) {
+        throw new Error(`Row ${rowNumber}: image ${index + 1} must be an HTTPS URL.`);
+      }
+      try {
+        const parsed = new URL(image);
+        if (parsed.protocol !== "https:") throw new Error();
+        return parsed.toString();
+      } catch {
+        throw new Error(`Row ${rowNumber}: image ${index + 1} must be an HTTPS URL.`);
+      }
+    });
+    const imageUrl = imageUrls[0] ?? null;
 
     const activeText = get("active").toLowerCase();
     if (!["true", "false", "1", "0"].includes(activeText)) {
@@ -174,6 +199,7 @@ async function parseImport(file: File): Promise<ImportProduct[]> {
       stock: parseInteger(get("stock"), "stock", rowNumber),
       currency,
       imageUrl,
+      imageUrls,
       active: activeText === "true" || activeText === "1",
       specificationsProvided: headerIndexes.has("specifications"),
       specifications: headerIndexes.has("specifications")
@@ -230,6 +256,7 @@ export async function GET(request: NextRequest) {
         product.currency,
         product.imageUrl,
         product.active,
+        JSON.stringify(product.imageUrls),
         product.specifications === null ? "" : JSON.stringify(product.specifications),
       ];
       for (const locale of locales) {
@@ -334,6 +361,9 @@ export async function POST(request: NextRequest) {
           ${product.costPriceCents},
           ${product.currency},
           ${product.imageUrl},
+          ${product.imageUrls.length
+            ? Prisma.sql`ARRAY[${Prisma.join(product.imageUrls)}]::text[]`
+            : Prisma.sql`ARRAY[]::text[]`},
           ${product.stock},
           ${product.active},
           ${product.specifications}::jsonb,
@@ -342,13 +372,14 @@ export async function POST(request: NextRequest) {
         )`);
 
         await transaction.$executeRaw(Prisma.sql`
-          INSERT INTO "Product" ("id", "slug", "priceCents", "costPriceCents", "currency", "imageUrl", "stock", "active", "specifications", "createdAt", "updatedAt")
+          INSERT INTO "Product" ("id", "slug", "priceCents", "costPriceCents", "currency", "imageUrl", "imageUrls", "stock", "active", "specifications", "createdAt", "updatedAt")
           VALUES ${Prisma.join(values)}
           ON CONFLICT ("slug") DO UPDATE SET
             "priceCents" = EXCLUDED."priceCents",
             "costPriceCents" = EXCLUDED."costPriceCents",
             "currency" = EXCLUDED."currency",
             "imageUrl" = EXCLUDED."imageUrl",
+            "imageUrls" = EXCLUDED."imageUrls",
             "stock" = EXCLUDED."stock",
             "active" = EXCLUDED."active",
             ${specificationUpdate}

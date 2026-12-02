@@ -214,7 +214,7 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LocaleSwitcher locale={locale} />
-          <button onClick={signOut} className="rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold">{labels.signOut}</button>
+          <button onClick={signOut} className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold">{labels.signOut}</button>
         </div>
       </header>
 
@@ -224,13 +224,13 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
           {labels.importHelp}
         </p>
         <form onSubmit={upload} className="mt-5 flex flex-wrap items-center gap-3">
-          <input required name="file" type="file" accept=".csv,.xlsx" className="max-w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2" />
-          <button disabled={busy} className="rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          <input required name="file" type="file" accept=".csv,.xlsx" className="min-w-0 max-w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2" />
+          <button disabled={busy} className="min-h-11 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
             {busy ? labels.importing : labels.importUpdate}
           </button>
-          <button type="button" onClick={() => void exportProducts("csv")} className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold">{labels.exportCsv}</button>
-          <button type="button" onClick={() => void exportProducts("xlsx")} className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold">{labels.exportExcel}</button>
-          <a href="/products-import-template.csv" download className="text-sm font-semibold text-forest underline">{labels.downloadTemplate}</a>
+          <button type="button" onClick={() => void exportProducts("csv")} className="min-h-11 rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold">{labels.exportCsv}</button>
+          <button type="button" onClick={() => void exportProducts("xlsx")} className="min-h-11 rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold">{labels.exportExcel}</button>
+          <a href="/products-import-template.csv" download className="inline-flex min-h-11 items-center text-sm font-semibold text-forest underline">{labels.downloadTemplate}</a>
         </form>
         <p className="mt-3 text-xs text-ink/50">
           {labels.headersHelp}
@@ -266,12 +266,12 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
             <h2 className="text-2xl font-semibold">{labels.ordersDelivery}</h2>
             <p className="mt-1 text-sm text-ink/60">{labels.latestOrders}</p>
           </div>
-          <select aria-label={labels.filterCity} value={city} onChange={(event) => setCity(event.target.value)} className="rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm">
+          <select aria-label={labels.filterCity} value={city} onChange={(event) => setCity(event.target.value)} className="w-full max-w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-sm sm:w-auto">
             <option value="">{labels.allCities}</option>
             {Object.entries(labels.cities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
-        <div className="overflow-x-auto rounded-2xl bg-white">
+        <div className="hidden overflow-x-auto rounded-2xl bg-white lg:block">
           <table className="w-full min-w-[780px] text-start text-sm">
             <thead className="bg-cream text-xs uppercase text-ink/55">
               <tr><th className="px-4 py-3">{labels.orderCustomer}</th><th className="px-4 py-3">{labels.delivery}</th><th className="px-4 py-3">{labels.sales}</th><th className="px-4 py-3">{labels.grossProfit}</th><th className="px-4 py-3">{labels.status}</th><th className="px-4 py-3">{labels.invoice}</th></tr>
@@ -294,6 +294,47 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
               {!orders.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-ink/55">{labels.noOrders}</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="space-y-3 lg:hidden">
+          {orders.map((order) => (
+            <article key={order.id} className="min-w-0 rounded-2xl bg-white p-4 sm:p-5">
+              <div className="min-w-0">
+                <p className="break-words font-semibold">{order.customerName || order.retailer.name || order.retailer.email}</p>
+                <p className="mt-1 break-words text-xs text-ink/60">{order.phoneNumber || order.retailer.email}</p>
+                <p className="mt-1 text-xs text-ink/50">{new Date(order.createdAt).toLocaleDateString(getIntlLocale(locale))} · {order.id.slice(-8)}</p>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 border-y border-ink/10 py-3 text-sm">
+                <div className="col-span-2 min-w-0">
+                  <p className="text-xs text-ink/55">{labels.delivery}</p>
+                  <p className="mt-1 break-words font-medium">{labels.cities[order.deliveryCity]}</p>
+                  <p className="mt-1 break-words text-xs text-ink/60">{order.deliveryAddress || labels.addressMissing}</p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-ink/55">{labels.sales}</p>
+                  <p className="mt-1 break-words font-semibold">{money(order.totalCents, order.currency, locale)}</p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-ink/55">{labels.grossProfit}</p>
+                  <p className="mt-1 break-words font-semibold">{money(order.profitCents, order.currency, locale)}</p>
+                </div>
+              </div>
+              <label className="mt-3 block text-sm font-medium">
+                {labels.status}
+                <select
+                  aria-label={`Status for order ${order.id}`}
+                  value={order.status}
+                  onChange={(event) => void updateOrder(order.id, event.target.value as OrderStatus)}
+                  className="mt-1 w-full min-w-0 rounded-lg border border-ink/15 bg-white px-3 py-2"
+                >
+                  {Object.entries(labels.orderStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <Link href={`/orders/${order.id}/invoice`} className="mt-3 inline-flex min-h-11 items-center font-semibold text-forest underline">
+                {labels.viewPrint}
+              </Link>
+            </article>
+          ))}
+          {!orders.length && <p className="rounded-2xl bg-white p-5 text-center text-sm text-ink/55">{labels.noOrders}</p>}
         </div>
       </section>
 

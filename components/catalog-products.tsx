@@ -29,6 +29,8 @@ type Props = {
     instagramLabel: string;
     instagramDescription: string;
     stock: string;
+    previousImage: string;
+    nextImage: string;
   };
 };
 
@@ -47,6 +49,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
   const [role, setRole] = useState<UserRole | null>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartProducts, setCartProducts] = useState<Record<string, CatalogProduct>>({});
+  const [activeImages, setActiveImages] = useState<Record<string, number>>({});
   const [city, setCity] = useState<(typeof cities)[number][0]>("SAYED_SADIQ");
   const [customerName, setCustomerName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -178,7 +181,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
 
   return (
     <>
-      <label className="mb-5 flex items-center gap-3 rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink/60">
+      <label className="mb-5 flex min-h-11 items-center gap-3 rounded-xl border border-ink/10 bg-white px-4 py-2 text-sm text-ink/60">
         <span aria-hidden="true">⌕</span>
         <input
           aria-label={labels.search}
@@ -198,25 +201,61 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {visibleProducts.length ? (
-          visibleProducts.map((product, index) => (
-            <article key={product.id} className="group min-w-0">
-              <div className={`relative flex aspect-[4/4.5] items-center justify-center overflow-hidden rounded-2xl ${["bg-[#d9e2d4]", "bg-[#ead8c3]", "bg-[#e2dce9]", "bg-[#e9e5c9]"][index % 4]}`}>
-                {product.imageUrl ? (
-                  <Image
-                    src={product.imageUrl}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width: 1024px) 50vw, 25vw"
-                    unoptimized
-                    className="object-cover"
-                  />
-                ) : (
-                  <>
-                    <div className="absolute h-36 w-36 rounded-full border border-white/60 transition-transform duration-500 group-hover:scale-125 sm:h-48 sm:w-48" />
-                    <span className="relative px-4 text-center text-xl font-semibold text-forest/75 sm:text-2xl">{product.name}</span>
-                  </>
-                )}
-              </div>
+          visibleProducts.map((product, index) => {
+            const imageUrls = product.imageUrls.length
+              ? product.imageUrls
+              : product.imageUrl
+                ? [product.imageUrl]
+                : [];
+            const activeImage = Math.min(activeImages[product.id] ?? 0, imageUrls.length - 1);
+            return (
+              <article key={product.id} className="group min-w-0">
+                <div className={`relative flex aspect-[4/4.5] items-center justify-center overflow-hidden rounded-2xl ${["bg-[#d9e2d4]", "bg-[#ead8c3]", "bg-[#e2dce9]", "bg-[#e9e5c9]"][index % 4]}`}>
+                  {imageUrls.length ? (
+                    <Image
+                      src={imageUrls[activeImage]}
+                      alt={product.name}
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 25vw"
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    <>
+                      <div className="absolute h-36 w-36 rounded-full border border-white/60 transition-transform duration-500 group-hover:scale-125 sm:h-48 sm:w-48" />
+                      <span className="relative px-4 text-center text-xl font-semibold text-forest/75 sm:text-2xl">{product.name}</span>
+                    </>
+                  )}
+                  {imageUrls.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={labels.previousImage}
+                        onClick={() => setActiveImages((current) => ({
+                          ...current,
+                          [product.id]: (activeImage - 1 + imageUrls.length) % imageUrls.length,
+                        }))}
+                        className="absolute start-2 top-1/2 flex min-h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-xl font-semibold text-forest shadow-sm"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={labels.nextImage}
+                        onClick={() => setActiveImages((current) => ({
+                          ...current,
+                          [product.id]: (activeImage + 1) % imageUrls.length,
+                        }))}
+                        className="absolute end-2 top-1/2 flex min-h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-xl font-semibold text-forest shadow-sm"
+                      >
+                        ›
+                      </button>
+                      <span aria-live="polite" className="absolute bottom-2 end-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-forest">
+                        {activeImage + 1} / {imageUrls.length}
+                      </span>
+                    </>
+                  )}
+                </div>
               <div className="flex items-start justify-between gap-2 px-1 pt-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{product.name}</p>
@@ -250,7 +289,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
                     }));
                     setCartProducts((current) => ({ ...current, [product.id]: product }));
                   }}
-                  className="mt-3 w-full rounded-full border border-forest/20 px-3 py-2 text-xs font-semibold text-forest disabled:opacity-40"
+                  className="mt-3 min-h-11 w-full rounded-full border border-forest/20 px-3 py-2 text-xs font-semibold text-forest disabled:opacity-40"
                 >
                   {labels.addToOrder}
                 </button>
@@ -260,7 +299,8 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
                 </Link>
               ) : null}
             </article>
-          ))
+            );
+          })
         ) : (
           <p className="col-span-full rounded-2xl bg-white px-5 py-8 text-center text-sm text-ink/60">
             {search ? labels.emptySearch : labels.emptyProducts}
@@ -323,7 +363,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
                         delete updated[id];
                         return updated;
                       });
-                    }} className="text-xs font-semibold text-red-700 underline">Remove</button>
+                    }} className="min-h-11 px-2 text-xs font-semibold text-red-700 underline">Remove</button>
                   </div>
                 </li>
               );
@@ -374,7 +414,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
               />
             </label>
           </div>
-          <button disabled={busy || !Object.keys(cart).length} className="mt-5 w-full rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto">
+          <button disabled={busy || !Object.keys(cart).length} className="mt-5 min-h-12 w-full rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white disabled:opacity-60 sm:w-auto">
             {busy ? "Placing order…" : labels.placeOrder}
           </button>
         </form>

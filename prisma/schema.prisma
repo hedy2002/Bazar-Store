@@ -36,6 +36,7 @@ model Product {
   costPriceCents Int
   currency       String               @default("USD") @db.VarChar(3)
   imageUrl       String?
+  imageUrls      String[]             @default([])
   specifications Json?
   stock          Int                  @default(0)
   active         Boolean              @default(true)

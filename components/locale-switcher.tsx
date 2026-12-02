@@ -14,7 +14,7 @@ export function LocaleSwitcher({ locale }: { locale: StoreLocale }) {
       {storeLocales.map((option) => {
         const returnTo = isStorefront ? `/${option}` : pathname;
         const href = getLocaleHref(option, returnTo);
-        const className = `rounded-full px-3 py-2 transition ${
+        const className = `inline-flex min-h-11 items-center rounded-full px-3 py-2 transition ${
           option === locale ? "bg-forest text-white" : "text-ink/60 hover:text-ink"
         }`;
         // Same-path soft navigation can retain translations rendered from the previous locale cookie.

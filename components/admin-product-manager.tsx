@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { getIntlLocale, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
+import { prepareImageUpload } from "@/lib/client-image-upload";
 
 const locales = ["en", "ar", "ckb"] as const;
 type Locale = (typeof locales)[number];
@@ -12,6 +13,8 @@ type ProductTranslation = {
   category: string;
   description: string | null;
 };
+const maxProductImages = 12;
+const imageAccept = "image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.svg";
 type AdminProduct = {
   id: string;
   slug: string;
@@ -19,6 +22,7 @@ type AdminProduct = {
   costPriceCents: number;
   currency: string;
   imageUrl: string | null;
+  imageUrls: string[];
   specifications: Record<string, string | number | boolean> | null;
   stock: number;
   active: boolean;
@@ -30,7 +34,7 @@ type ProductForm = {
   costPriceCents: string;
   stock: string;
   currency: string;
-  imageUrl: string;
+  imageUrls: string[];
   active: boolean;
   specifications: string;
   translations: Record<Locale, { name: string; category: string; description: string }>;
@@ -43,7 +47,7 @@ function emptyForm(): ProductForm {
     costPriceCents: "0",
     stock: "0",
     currency: "USD",
-    imageUrl: "",
+    imageUrls: [],
     active: true,
     specifications: "",
     translations: {
@@ -71,6 +75,7 @@ export function AdminProductManager({
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [imageUrlDraft, setImageUrlDraft] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -105,6 +110,7 @@ export function AdminProductManager({
   }, [loadProducts]);
 
   function editProduct(product: AdminProduct) {
+    setImageUrlDraft("");
     const translations = emptyForm().translations;
     for (const translation of product.translations) {
       translations[translation.locale] = {
@@ -120,7 +126,11 @@ export function AdminProductManager({
       costPriceCents: String(product.costPriceCents),
       stock: String(product.stock),
       currency: product.currency,
-      imageUrl: product.imageUrl ?? "",
+      imageUrls: product.imageUrls?.length
+        ? [...product.imageUrls]
+        : product.imageUrl
+          ? [product.imageUrl]
+          : [],
       active: product.active,
       specifications: product.specifications ? JSON.stringify(product.specifications, null, 2) : "",
       translations,
@@ -131,35 +141,93 @@ export function AdminProductManager({
 
   function cancelEdit() {
     setEditingId(null);
+    setImageUrlDraft("");
     setForm(emptyForm());
     setError("");
   }
 
-  async function uploadImage(event: ChangeEvent<HTMLInputElement>) {
+  async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!files.length) return;
+    if (form.imageUrls.length + files.length > maxProductImages) {
+      setError(labels.imageLimit);
+      return;
+    }
+
     setBusy(true);
     setError("");
     setNotice("");
+    let uploaded = 0;
     try {
-      const body = new FormData();
-      body.set("file", file);
-      const response = await fetch("/api/admin/products/image", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body,
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Image upload failed.");
-      setForm((current) => ({ ...current, imageUrl: result.imageUrl }));
-      setNotice(labels.imageUploaded);
+      for (const [index, file] of files.entries()) {
+        setNotice(
+          labels.uploadingImages
+            .replace("{current}", String(index + 1))
+            .replace("{total}", String(files.length)),
+        );
+        const preparedFile = await prepareImageUpload(file);
+        const body = new FormData();
+        body.set("file", preparedFile);
+        const response = await fetch("/api/admin/products/image", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body,
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(`${file.name}: ${result.error ?? "Image upload failed."}`);
+        setForm((current) => ({ ...current, imageUrls: [...current.imageUrls, result.imageUrl] }));
+        uploaded += 1;
+      }
+      setNotice(labels.imageUploaded.replace("{count}", String(uploaded)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Image upload failed.");
     } finally {
       setBusy(false);
-      input.value = "";
     }
+  }
+
+  function addImageUrl() {
+    if (form.imageUrls.length >= maxProductImages) {
+      setError(labels.imageLimit);
+      return;
+    }
+    try {
+      const url = new URL(imageUrlDraft.trim());
+      if (url.protocol !== "https:") throw new Error();
+      setForm((current) => ({ ...current, imageUrls: [...current.imageUrls, url.toString()] }));
+      setImageUrlDraft("");
+      setError("");
+    } catch {
+      setError(labels.imageUrlInvalid);
+    }
+  }
+
+  function moveImage(index: number, offset: -1 | 1) {
+    const nextIndex = index + offset;
+    if (nextIndex < 0 || nextIndex >= form.imageUrls.length) return;
+    setForm((current) => {
+      const imageUrls = [...current.imageUrls];
+      [imageUrls[index], imageUrls[nextIndex]] = [imageUrls[nextIndex], imageUrls[index]];
+      return { ...current, imageUrls };
+    });
+  }
+
+  function makePrimaryImage(index: number) {
+    if (index < 1 || index >= form.imageUrls.length) return;
+    setForm((current) => {
+      const imageUrls = [...current.imageUrls];
+      imageUrls.unshift(imageUrls.splice(index, 1)[0]);
+      return { ...current, imageUrls };
+    });
+  }
+
+  function removeImage(index: number) {
+    setForm((current) => ({
+      ...current,
+      imageUrls: current.imageUrls.filter((_, imageIndex) => imageIndex !== index),
+    }));
   }
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
@@ -173,7 +241,7 @@ export function AdminProductManager({
         priceCents: Number(form.priceCents),
         costPriceCents: Number(form.costPriceCents),
         stock: Number(form.stock),
-        imageUrl: form.imageUrl || null,
+        imageUrls: form.imageUrls,
         specifications: form.specifications || null,
         translations: locales.map((locale) => ({ locale, ...form.translations[locale] })),
         ...(editingId ? { id: editingId } : {}),
@@ -270,9 +338,9 @@ export function AdminProductManager({
                     <p className="text-xs text-forest">{formatPrice(product.priceCents, product.currency, locale)}{!product.active ? ` · ${labels.hidden}` : ""}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => editProduct(product)} className="rounded-full border border-ink/15 px-3 py-2 text-sm font-semibold">{labels.edit}</button>
-                  <button type="button" onClick={() => void deleteProduct(product)} className="rounded-full border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">{labels.delete}</button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => editProduct(product)} className="min-h-11 rounded-full border border-ink/15 px-3 py-2 text-sm font-semibold">{labels.edit}</button>
+                  <button type="button" onClick={() => void deleteProduct(product)} className="min-h-11 rounded-full border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">{labels.delete}</button>
                 </div>
               </article>
             );
@@ -281,7 +349,7 @@ export function AdminProductManager({
         </div>
       </div>
 
-      <form onSubmit={saveProduct} className="rounded-2xl bg-white p-5 sm:p-7">
+      <form onSubmit={saveProduct} className="min-w-0 rounded-2xl bg-white p-4 sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">{editingId ? labels.editProduct : labels.addProduct}</h2>
@@ -290,9 +358,9 @@ export function AdminProductManager({
           {editingId && <button type="button" onClick={cancelEdit} className="text-sm font-semibold text-forest underline">{labels.cancel}</button>}
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-sm font-medium">{labels.slug}
-            <input required value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="usb-c-cable" className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="sm:col-span-2 text-sm font-medium">{labels.slug}
+            <input required value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="usb-c-cable" className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
           <label className="text-sm font-medium">{labels.priceCents}
             <input required type="number" min="0" step="1" value={form.priceCents} onChange={(event) => setForm({ ...form, priceCents: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
@@ -306,11 +374,107 @@ export function AdminProductManager({
           <label className="text-sm font-medium">{labels.currency}
             <input required minLength={3} maxLength={3} value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
-          <label className="col-span-2 text-sm font-medium">{labels.image}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event)} disabled={busy} className="mt-2 block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2" />
-            <input value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} placeholder={labels.imageUrl} className="mt-2 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
-          </label>
-          <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
+          <div className="sm:col-span-2 min-w-0">
+            <p className="text-sm font-medium">{labels.image}</p>
+            <p className="mt-1 text-xs leading-5 text-ink/55">{labels.imageHelp}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                id="product-gallery-files"
+                type="file"
+                accept={imageAccept}
+                multiple
+                disabled={busy || form.imageUrls.length >= maxProductImages}
+                onChange={uploadImages}
+                className="sr-only"
+              />
+              <label
+                htmlFor="product-gallery-files"
+                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold ${busy || form.imageUrls.length >= maxProductImages ? "pointer-events-none opacity-50" : ""}`}
+              >
+                {labels.gallery}
+              </label>
+              <input
+                id="product-camera-capture"
+                type="file"
+                accept={imageAccept}
+                capture="environment"
+                disabled={busy || form.imageUrls.length >= maxProductImages}
+                onChange={uploadImages}
+                className="sr-only"
+              />
+              <label
+                htmlFor="product-camera-capture"
+                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold ${busy || form.imageUrls.length >= maxProductImages ? "pointer-events-none opacity-50" : ""}`}
+              >
+                {labels.camera}
+              </label>
+            </div>
+            <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row">
+              <input
+                value={imageUrlDraft}
+                onChange={(event) => setImageUrlDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addImageUrl();
+                  }
+                }}
+                placeholder={labels.imageUrl}
+                inputMode="url"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-ink/15 px-3 py-2.5"
+              />
+              <button
+                type="button"
+                onClick={addImageUrl}
+                disabled={busy || form.imageUrls.length >= maxProductImages}
+                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                {labels.addImageUrl}
+              </button>
+            </div>
+            {form.imageUrls.length > 0 && (
+              <ol className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+                {form.imageUrls.map((imageUrl, index) => (
+                  <li key={`${imageUrl}-${index}`} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-ink/10 p-2">
+                    <Image
+                      src={imageUrl}
+                      alt={`${labels.image} ${index + 1}`}
+                      width={72}
+                      height={72}
+                      unoptimized
+                      className="h-[72px] w-[72px] shrink-0 rounded-lg bg-cream object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs text-ink/60">{index === 0 ? labels.primaryImage : `${index + 1} / ${form.imageUrls.length}`}</p>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {index > 0 && (
+                          <button type="button" onClick={() => moveImage(index, -1)} aria-label={`${labels.moveImageEarlier} ${index + 1}`} className="min-h-11 rounded-lg border border-ink/15 px-2 text-xs">
+                            ↑
+                          </button>
+                        )}
+                        {index === 0 ? (
+                          <span className="inline-flex min-h-10 items-center rounded-lg bg-forest/10 px-2 text-xs font-semibold text-forest">{labels.primaryImage}</span>
+                        ) : (
+                          <button type="button" onClick={() => makePrimaryImage(index)} className="min-h-11 rounded-lg border border-ink/15 px-2 text-xs font-semibold">
+                            {labels.setPrimaryImage}
+                          </button>
+                        )}
+                        {index < form.imageUrls.length - 1 && (
+                          <button type="button" onClick={() => moveImage(index, 1)} aria-label={`${labels.moveImageLater} ${index + 1}`} className="min-h-11 rounded-lg border border-ink/15 px-2 text-xs">
+                            ↓
+                          </button>
+                        )}
+                        <button type="button" onClick={() => removeImage(index)} className="min-h-11 rounded-lg border border-red-200 px-2 text-xs font-semibold text-red-700">
+                          {labels.removeImage}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <label className="col-span-full flex min-h-11 items-center gap-3 text-sm font-medium">
             <input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />
             {labels.showInStore}
           </label>
@@ -348,7 +512,7 @@ export function AdminProductManager({
 
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
-        <button disabled={busy} className="mt-5 w-full rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
+        <button disabled={busy} className="mt-5 min-h-12 w-full rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
           {busy ? labels.saving : editingId ? labels.saveChanges : labels.addProduct}
         </button>
       </form>

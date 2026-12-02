@@ -64,6 +64,18 @@ export type ProductManagerCopy = {
   currency: string;
   image: string;
   imageUrl: string;
+  imageHelp: string;
+  gallery: string;
+  camera: string;
+  addImageUrl: string;
+  primaryImage: string;
+  setPrimaryImage: string;
+  moveImageEarlier: string;
+  moveImageLater: string;
+  removeImage: string;
+  uploadingImages: string;
+  imageLimit: string;
+  imageUrlInvalid: string;
   showInStore: string;
   name: string;
   category: string;
@@ -212,7 +224,19 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         costCents: "Cost (cents)",
         currency: "Currency",
         image: "Product image",
-        imageUrl: "Or paste a public HTTPS image URL",
+          imageUrl: "Paste a public HTTPS image URL",
+          imageHelp: "Add up to 12 images (up to 20 MB and 40 megapixels each). Larger photos and BMP files are converted in your browser, then resized and saved as WebP. Supported: JPEG, PNG, WebP, HEIC/HEIF, GIF, AVIF, BMP, TIFF, and SVG.",
+          gallery: "Choose from device",
+          camera: "Take a photo",
+          addImageUrl: "Add image URL",
+          primaryImage: "Cover image",
+          setPrimaryImage: "Make cover",
+          moveImageEarlier: "Move earlier",
+          moveImageLater: "Move later",
+          removeImage: "Remove",
+          uploadingImages: "Uploading image {current} of {total}…",
+          imageLimit: "A product can have up to 12 images.",
+          imageUrlInvalid: "Enter a public HTTPS image URL.",
         showInStore: "Show this product in the storefront",
         name: "Name",
         category: "Category",
@@ -224,7 +248,7 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         productCreated: "Product created.",
         productUpdated: "Product updated.",
         productDeleted: "Product deleted.",
-        imageUploaded: "Product image uploaded.",
+        imageUploaded: "Uploaded and optimized {count} image(s).",
         confirmDelete: 'Delete "{slug}"?',
       },
     },
@@ -318,8 +342,20 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         priceCents: "السعر (بالسنت)",
         costCents: "التكلفة (بالسنت)",
         currency: "العملة",
-        image: "صورة المنتج",
-        imageUrl: "أو ألصق رابط صورة HTTPS عام",
+        image: "صور المنتج",
+        imageUrl: "ألصق رابط صورة HTTPS عاماً",
+        imageHelp: "أضف حتى 12 صورة (حتى 20 ميغابايت و40 ميغابكسل للصورة). تُحوّل الصور الكبيرة وصور BMP في المتصفح ثم تُصغّر وتُحفظ بصيغة WebP. الصيغ المدعومة: JPEG وPNG وWebP وHEIC/HEIF وGIF وAVIF وBMP وTIFF وSVG.",
+        gallery: "اختيار من الجهاز",
+        camera: "التقاط صورة",
+        addImageUrl: "إضافة رابط صورة",
+        primaryImage: "الصورة الرئيسية",
+        setPrimaryImage: "تعيين كصورة رئيسية",
+        moveImageEarlier: "تحريك إلى الأعلى",
+        moveImageLater: "تحريك إلى الأسفل",
+        removeImage: "إزالة",
+        uploadingImages: "جارٍ رفع الصورة {current} من {total}…",
+        imageLimit: "يمكن إضافة 12 صورة كحد أقصى للمنتج.",
+        imageUrlInvalid: "أدخل رابط صورة HTTPS عاماً.",
         showInStore: "عرض هذا المنتج في المتجر",
         name: "الاسم",
         category: "الفئة",
@@ -331,7 +367,7 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         productCreated: "تم إنشاء المنتج.",
         productUpdated: "تم تحديث المنتج.",
         productDeleted: "تم حذف المنتج.",
-        imageUploaded: "تم رفع صورة المنتج.",
+        imageUploaded: "تم رفع وتحسين {count} صورة.",
         confirmDelete: 'هل تريد حذف "{slug}"؟',
       },
     },
@@ -425,8 +461,20 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         priceCents: "نرخ (سەنت)",
         costCents: "تێچوو (سەنت)",
         currency: "دراو",
-        image: "وێنەی بەرهەم",
-        imageUrl: "یان بەستەری گشتی HTTPS بۆ وێنە دابنێ",
+        image: "وێنەکانی بەرهەم",
+        imageUrl: "بەستەری گشتی HTTPS بۆ وێنە دابنێ",
+        imageHelp: "تا ١٢ وێنە زیاد بکە (بۆ هەر وێنەیەک تا ٢٠ مێگابایت و ٤٠ مێگاپیکسڵ). وێنە گەورەکان و BMP لە وێبگەڕەکەدا دەگۆڕدرێن، پاشان بچووک و بە شێوەی WebP پاشەکەوت دەکرێن. جۆرە پشتگیریکراوەکان: JPEG، PNG، WebP، HEIC/HEIF، GIF، AVIF، BMP، TIFF و SVG.",
+        gallery: "لە ئامێر هەڵبژێرە",
+        camera: "وێنە بگرە",
+        addImageUrl: "زیادکردنی بەستەری وێنە",
+        primaryImage: "وێنەی سەرەکی",
+        setPrimaryImage: "بیکە بە وێنەی سەرەکی",
+        moveImageEarlier: "بیگوازەوە سەرەوە",
+        moveImageLater: "بیگوازەوە خوارەوە",
+        removeImage: "لابردن",
+        uploadingImages: "وێنەی {current} لە {total} بار دەکرێت…",
+        imageLimit: "بۆ هەر بەرهەمێک تا ١٢ وێنە زیاد بکە.",
+        imageUrlInvalid: "بەستەری گشتی HTTPS بۆ وێنە بنووسە.",
         showInStore: "ئەم بەرهەمە لە فرۆشگادا پیشان بدە",
         name: "ناو",
         category: "جۆر",
@@ -438,7 +486,7 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         productCreated: "بەرهەم دروستکرا.",
         productUpdated: "بەرهەم نوێکرایەوە.",
         productDeleted: "بەرهەم سڕایەوە.",
-        imageUploaded: "وێنەی بەرهەم بارکرا.",
+        imageUploaded: "{count} وێنە بارکرا و باشترکرا.",
         confirmDelete: 'دڵنیایت لە سڕینەوەی "{slug}"؟',
       },
     },
