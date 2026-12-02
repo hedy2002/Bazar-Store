@@ -58,8 +58,6 @@ export type ProductManagerCopy = {
   addProduct: string;
   enterTranslations: string;
   cancel: string;
-  slug: string;
-  slugInvalid: string;
   invalidResponse: string;
   requiredFields: string;
   saveFailed: string;
@@ -232,12 +230,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "No products match.",
         editProduct: "Edit product",
         addProduct: "Add product",
-        enterTranslations: "Enter one translation per storefront language.",
+        enterTranslations: "Enter product text in any language. Empty names and categories are filled from the first available value.",
         cancel: "Cancel",
-        slug: "Product slug",
-        slugInvalid: "Use lowercase English letters, numbers, and single hyphens in the slug.",
         invalidResponse: "The server returned an invalid response. Please try again.",
-        requiredFields: "Complete all required fields, including a name and category in each language.",
+        requiredFields: "Complete the required price, cost, stock, and currency fields.",
         saveFailed: "Could not save the product. Check your connection and try again.",
         priceCents: "Price (cents)",
         costCents: "Cost (cents)",
@@ -360,12 +356,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "لا توجد منتجات مطابقة.",
         editProduct: "تعديل المنتج",
         addProduct: "إضافة منتج",
-        enterTranslations: "أدخل ترجمة لكل لغة في المتجر.",
+        enterTranslations: "أدخل بيانات المنتج بأي لغة. ستُملأ الأسماء والفئات الفارغة من أول قيمة متاحة.",
         cancel: "إلغاء",
-        slug: "معرّف المنتج",
-        slugInvalid: "استخدم أحرفاً إنجليزية صغيرة وأرقاماً وواصلات مفردة في المعرّف.",
         invalidResponse: "أعاد الخادم استجابة غير صالحة. حاول مرة أخرى.",
-        requiredFields: "أكمل جميع الحقول المطلوبة، بما فيها الاسم والفئة بكل لغة.",
+        requiredFields: "أكمل حقول السعر والتكلفة والمخزون والعملة المطلوبة.",
         saveFailed: "تعذّر حفظ المنتج. تحقق من اتصالك وحاول مرة أخرى.",
         priceCents: "السعر (بالسنت)",
         costCents: "التكلفة (بالسنت)",
@@ -488,12 +482,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "هیچ بەرهەمێکی گونجاو نییە.",
         editProduct: "دەستکاری بەرهەم",
         addProduct: "زیادکردنی بەرهەم",
-        enterTranslations: "بۆ هەر زمانی فرۆشگا وەرگێڕانێک بنووسە.",
+        enterTranslations: "زانیاری بەرهەم بە هەر زمانێک بنووسە. ناو و جۆری بەتاڵ لە یەکەم بەهای بەردەست پڕ دەکرێنەوە.",
         cancel: "پاشگەزبوونەوە",
-        slug: "ناسێنەری بەرهەم",
-        slugInvalid: "ناسێنەر تەنها پیتی بچوکی ئینگلیزی، ژمارە و هێڵی ناوەڕاستی تاک بگرێتەوە.",
         invalidResponse: "وەڵامی سێرڤەر دروست نییە. تکایە دووبارە هەوڵ بدەوە.",
-        requiredFields: "هەموو خانە پێویستەکان پڕبکەرەوە؛ ناو و جۆری بەرهەمیش بۆ هەر زمانێک پێویستن.",
+        requiredFields: "خانەکانی نرخ، تێچوو، کۆگا و دراوی پێویست پڕبکەرەوە.",
         saveFailed: "نەتوانرا بەرهەم پاشەکەوت بکرێت. پەیوەندیی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدەوە.",
         priceCents: "نرخ (سەنت)",
         costCents: "تێچوو (سەنت)",

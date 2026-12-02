@@ -69,7 +69,9 @@ function slugifyProductName(name: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120)
+    .replace(/-+$/g, "");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -101,7 +103,6 @@ export function AdminProductManager({
 }) {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [imageUrlDraft, setImageUrlDraft] = useState("");
@@ -141,7 +142,6 @@ export function AdminProductManager({
 
   function editProduct(product: AdminProduct) {
     setImageUrlDraft("");
-    setSlugManuallyEdited(true);
     const translations = emptyForm().translations;
     for (const translation of product.translations) {
       translations[translation.locale] = {
@@ -172,7 +172,6 @@ export function AdminProductManager({
 
   function cancelEdit() {
     setEditingId(null);
-    setSlugManuallyEdited(false);
     setImageUrlDraft("");
     setForm(emptyForm());
     setError("");
@@ -181,20 +180,7 @@ export function AdminProductManager({
   function updateTranslation(language: Locale, field: "name" | "category" | "description", value: string) {
     const translations = { ...form.translations };
     translations[language] = { ...translations[language], [field]: value };
-    let slug = form.slug;
-    if (field === "name" && !slugManuallyEdited) {
-      const nameForSlug = translations.en.name.trim()
-        || translations.ar.name.trim()
-        || translations.ckb.name.trim();
-      const generatedSlug = slugifyProductName(nameForSlug);
-      if (generatedSlug) {
-        slug = generatedSlug;
-      } else if (!slug || /^item-\d+$/.test(slug)) {
-        slug = slug || `item-${Date.now()}`;
-      }
-    }
-
-    setForm({ ...form, slug, translations });
+    setForm({ ...form, translations });
   }
 
   async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
@@ -285,30 +271,27 @@ export function AdminProductManager({
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locales.some((language) =>
-      !form.translations[language].name.trim() || !form.translations[language].category.trim(),
-    )) {
-      setError(labels.requiredFields);
-      setNotice("");
-      return;
-    }
-    if (editingId && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) {
-      setError(labels.slugInvalid);
-      setNotice("");
-      return;
-    }
     setBusy(true);
     setError("");
     setNotice("");
     try {
+      const translations = locales.map((locale) => ({ locale, ...form.translations[locale] }));
+      const productName = translations.find((translation) => translation.locale === "en")?.name.trim()
+        || translations.find((translation) => translation.locale === "ar")?.name.trim()
+        || translations.find((translation) => translation.locale === "ckb")?.name.trim()
+        || "";
+      const slug = slugifyProductName(editingId ? form.slug : "")
+        || slugifyProductName(productName)
+        || `item-${Date.now()}`;
       const payload = {
         ...form,
+        slug,
         priceCents: Number(form.priceCents),
         costPriceCents: Number(form.costPriceCents),
         stock: Number(form.stock),
         imageUrls: form.imageUrls,
         specifications: form.specifications || null,
-        translations: locales.map((locale) => ({ locale, ...form.translations[locale] })),
+        translations,
         ...(editingId ? { id: editingId } : {}),
       };
       const response = await fetch("/api/admin/products", {
@@ -321,7 +304,6 @@ export function AdminProductManager({
       setNotice(editingId ? labels.productUpdated : labels.productCreated);
       setEditingId(null);
       setForm(emptyForm());
-      setSlugManuallyEdited(false);
       await refreshProducts();
     } catch (cause) {
       setError(cause instanceof TypeError ? labels.saveFailed : cause instanceof Error ? cause.message : labels.saveFailed);
@@ -432,30 +414,6 @@ export function AdminProductManager({
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="sm:col-span-2 text-sm font-medium">{labels.slug}
-            <input
-              required={Boolean(editingId)}
-              value={form.slug}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value.trim()) {
-                  setSlugManuallyEdited(true);
-                  setForm({ ...form, slug: value });
-                  return;
-                }
-                const nameForSlug = form.translations.en.name.trim()
-                  || form.translations.ar.name.trim()
-                  || form.translations.ckb.name.trim();
-                setSlugManuallyEdited(false);
-                setForm({
-                  ...form,
-                  slug: slugifyProductName(nameForSlug) || `item-${Date.now()}`,
-                });
-              }}
-              placeholder="usb-c-cable"
-              className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 px-3 py-2.5"
-            />
-          </label>
           <label className="text-sm font-medium">{labels.priceCents}
             <input required type="number" min="0" step="1" value={form.priceCents} onChange={(event) => setForm({ ...form, priceCents: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
@@ -565,10 +523,10 @@ export function AdminProductManager({
               <legend className="px-1 text-sm font-semibold uppercase">{language}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">{labels.name}
-                  <input required dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].name} onChange={(event) => updateTranslation(language, "name", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
+                  <input dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].name} onChange={(event) => updateTranslation(language, "name", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
                 <label className="text-sm">{labels.category}
-                  <input required dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].category} onChange={(event) => updateTranslation(language, "category", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
+                  <input dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].category} onChange={(event) => updateTranslation(language, "category", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
                 <label className="text-sm sm:col-span-2">{labels.description}
                   <textarea rows={2} dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].description} onChange={(event) => updateTranslation(language, "description", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />

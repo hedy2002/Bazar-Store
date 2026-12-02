@@ -290,15 +290,19 @@ export async function GET(request: NextRequest) {
   }
 }
 
-async function createProductWithUniqueSlug(productInput: AdminProductInput) {
+async function saveProductWithUniqueSlug<T>(
+  productInput: AdminProductInput,
+  save: (slug: string) => Promise<T>,
+  excludeProductId?: string,
+): Promise<T> {
   let suffix = 1;
   while (true) {
     const slugSuffix = suffix === 1 ? "" : `-${suffix}`;
     const slug = suffix === 1
       ? productInput.slug
       : `${productInput.slug.slice(0, 120 - slugSuffix.length).replace(/-+$/g, "")}${slugSuffix}`;
-    const existing = await prisma.product.findUnique({
-      where: { slug },
+    const existing = await prisma.product.findFirst({
+      where: { slug, ...(excludeProductId ? { id: { not: excludeProductId } } : {}) },
       select: { id: true },
     });
     if (existing) {
@@ -307,14 +311,7 @@ async function createProductWithUniqueSlug(productInput: AdminProductInput) {
     }
 
     try {
-      return await prisma.product.create({
-        data: {
-          ...productInput,
-          slug,
-          translations: { create: productInput.translations },
-        },
-        include: { translations: true },
-      });
+      return await save(slug);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -348,7 +345,7 @@ export async function POST(request: NextRequest) {
 
       let productInput: AdminProductInput;
       try {
-        productInput = parseAdminProductInput(body, { generateInvalidSlug: true });
+        productInput = parseAdminProductInput(body);
       } catch (error) {
         return NextResponse.json(
           { error: error instanceof Error ? error.message : "Product details are invalid." },
@@ -356,7 +353,16 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const product = await createProductWithUniqueSlug(productInput);
+      const product = await saveProductWithUniqueSlug(productInput, (slug) =>
+        prisma.product.create({
+          data: {
+            ...productInput,
+            slug,
+            translations: { create: productInput.translations },
+          },
+          include: { translations: true },
+        }),
+      );
       return NextResponse.json({ product }, { status: 201 });
     }
 
@@ -472,6 +478,7 @@ export async function PATCH(request: NextRequest) {
   if (typeof body !== "object" || body === null || !("id" in body) || typeof body.id !== "string" || !body.id) {
     return NextResponse.json({ error: "A product ID is required." }, { status: 400 });
   }
+  const productId = body.id;
 
   let productInput: AdminProductInput;
   try {
@@ -484,17 +491,22 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const product = await prisma.product.update({
-      where: { id: body.id },
-      data: {
-        ...productInput,
-        translations: {
-          deleteMany: {},
-          create: productInput.translations,
+    const product = await saveProductWithUniqueSlug(
+      productInput,
+      (slug) => prisma.product.update({
+        where: { id: productId },
+        data: {
+          ...productInput,
+          slug,
+          translations: {
+            deleteMany: {},
+            create: productInput.translations,
+          },
         },
-      },
-      include: { translations: true },
-    });
+        include: { translations: true },
+      }),
+      productId,
+    );
     return NextResponse.json({ product });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

@@ -32,6 +32,14 @@ function requiredText(value: unknown, label: string, maximum = 500) {
   return value.trim();
 }
 
+function localizedText(value: unknown, label: string, maximum: number) {
+  if (typeof value !== "string") throw new Error(`${label} must be text.`);
+  if (value.trim().length > maximum) {
+    throw new Error(`${label} must be ${maximum} characters or fewer.`);
+  }
+  return value.trim();
+}
+
 function slugifyProductName(name: string) {
   return name
     .normalize("NFKD")
@@ -97,10 +105,7 @@ function specifications(value: unknown): Prisma.InputJsonValue | typeof Prisma.J
   return parsed as Prisma.InputJsonObject;
 }
 
-export function parseAdminProductInput(
-  value: unknown,
-  options: { generateInvalidSlug?: boolean } = {},
-): AdminProductInput {
+export function parseAdminProductInput(value: unknown): AdminProductInput {
   if (!isRecord(value)) throw new Error("Product details must be an object.");
 
   const currency = requiredText(value.currency, "Currency", 3).toUpperCase();
@@ -132,7 +137,7 @@ export function parseAdminProductInput(
   if (typeof value.active !== "boolean") throw new Error("Active must be true or false.");
   const translationValues = value.translations;
   if (!Array.isArray(translationValues)) throw new Error("Translations are required for every language.");
-  const translations = storeLocales.map((locale) => {
+  const parsedTranslations = storeLocales.map((locale) => {
     const translation = translationValues.find(
       (item: unknown) => isRecord(item) && item.locale === locale,
     );
@@ -146,27 +151,27 @@ export function parseAdminProductInput(
     }
     return {
       locale,
-      name: requiredText(translation.name, `${locale} product name`, 200),
-      category: requiredText(translation.category, `${locale} category`, 100),
+      name: localizedText(translation.name, `${locale} product name`, 200),
+      category: localizedText(translation.category, `${locale} category`, 100),
       description: typeof description === "string" && description.trim() ? description.trim() : null,
     };
   });
 
-  const providedSlug = typeof value.slug === "string" ? value.slug.trim() : "";
-  const slugIsValid = providedSlug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(providedSlug);
-  if (!options.generateInvalidSlug) {
-    const slug = requiredText(value.slug, "Slug", 120);
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-      throw new Error("Slug must use lowercase letters, numbers, and hyphens.");
-    }
-  }
+  const nameFallback = parsedTranslations.find((translation) => translation.name)?.name ?? "";
+  const categoryFallback = parsedTranslations.find((translation) => translation.category)?.category ?? "";
+  const translations = parsedTranslations.map((translation) => ({
+    ...translation,
+    name: translation.name || nameFallback,
+    category: translation.category || categoryFallback,
+  }));
   const nameForSlug = translations.find((translation) => translation.locale === "en")?.name
     || translations.find((translation) => translation.locale === "ar")?.name
     || translations.find((translation) => translation.locale === "ckb")?.name
     || "";
-  const slug = slugIsValid
-    ? providedSlug
-    : slugifyProductName(nameForSlug) || `item-${Date.now()}`;
+  const providedSlug = typeof value.slug === "string" ? value.slug.trim() : "";
+  const slug = slugifyProductName(providedSlug)
+    || slugifyProductName(nameForSlug)
+    || `item-${Date.now()}`;
 
   return {
     slug,
