@@ -2,7 +2,7 @@
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import { getIntlLocale, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
+import { getIntlLocale, localeNames, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
 import { prepareImageUpload } from "@/lib/client-image-upload";
 
 const locales = ["en", "ar", "ckb"] as const;
@@ -13,8 +13,14 @@ type ProductTranslation = {
   category: string;
   description: string | null;
 };
+type TranslationField = "name" | "category" | "description";
 const maxProductImages = 12;
 const imageAccept = "image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.svg";
+
+function translationFieldKey(locale: Locale, field: TranslationField) {
+  return `${locale}:${field}`;
+}
+
 type AdminProduct = {
   id: string;
   slug: string;
@@ -73,6 +79,8 @@ export function AdminProductManager({
 }) {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [translationSource, setTranslationSource] = useState<Locale>(locale);
+  const [autoFilledFields, setAutoFilledFields] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [imageUrlDraft, setImageUrlDraft] = useState("");
@@ -111,6 +119,7 @@ export function AdminProductManager({
 
   function editProduct(product: AdminProduct) {
     setImageUrlDraft("");
+    setAutoFilledFields(new Set());
     const translations = emptyForm().translations;
     for (const translation of product.translations) {
       translations[translation.locale] = {
@@ -141,9 +150,73 @@ export function AdminProductManager({
 
   function cancelEdit() {
     setEditingId(null);
+    setAutoFilledFields(new Set());
     setImageUrlDraft("");
     setForm(emptyForm());
     setError("");
+  }
+
+  function updateTranslation(language: Locale, field: TranslationField, value: string) {
+    const translations = { ...form.translations };
+    translations[language] = { ...translations[language], [field]: value };
+    const nextAutoFilledFields = new Set(autoFilledFields);
+    nextAutoFilledFields.delete(translationFieldKey(language, field));
+
+    if (language === translationSource) {
+      for (const target of locales) {
+        if (target === translationSource) continue;
+        const key = translationFieldKey(target, field);
+        const targetValue = translations[target][field];
+        if (!targetValue.trim() || nextAutoFilledFields.has(key)) {
+          translations[target] = { ...translations[target], [field]: value };
+          nextAutoFilledFields.add(key);
+        }
+      }
+    }
+
+    setForm({ ...form, translations });
+    setAutoFilledFields(nextAutoFilledFields);
+  }
+
+  function changeTranslationSource(source: Locale) {
+    const translations = { ...form.translations };
+    const nextAutoFilledFields = new Set(autoFilledFields);
+    const sourceValues = translations[source];
+
+    for (const field of ["name", "category", "description"] as const) {
+      nextAutoFilledFields.delete(translationFieldKey(source, field));
+      if (!sourceValues[field].trim()) continue;
+      for (const target of locales) {
+        if (target === source) continue;
+        const key = translationFieldKey(target, field);
+        if (!translations[target][field].trim() || nextAutoFilledFields.has(key)) {
+          translations[target] = { ...translations[target], [field]: sourceValues[field] };
+          nextAutoFilledFields.add(key);
+        }
+      }
+    }
+
+    setTranslationSource(source);
+    setForm({ ...form, translations });
+    setAutoFilledFields(nextAutoFilledFields);
+  }
+
+  function copyMissingTranslations() {
+    const translations = { ...form.translations };
+    const nextAutoFilledFields = new Set(autoFilledFields);
+    const sourceValues = translations[translationSource];
+
+    for (const field of ["name", "category", "description"] as const) {
+      if (!sourceValues[field].trim()) continue;
+      for (const target of locales) {
+        if (target === translationSource || translations[target][field].trim()) continue;
+        translations[target] = { ...translations[target], [field]: sourceValues[field] };
+        nextAutoFilledFields.add(translationFieldKey(target, field));
+      }
+    }
+
+    setForm({ ...form, translations });
+    setAutoFilledFields(nextAutoFilledFields);
   }
 
   async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
@@ -256,6 +329,7 @@ export function AdminProductManager({
       setNotice(editingId ? labels.productUpdated : labels.productCreated);
       setEditingId(null);
       setForm(emptyForm());
+      setAutoFilledFields(new Set());
       await refreshProducts();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save product.");
@@ -480,19 +554,49 @@ export function AdminProductManager({
           </label>
         </div>
 
-        <div className="mt-6 space-y-4">
-          {locales.map((locale) => (
-            <fieldset key={locale} className="rounded-xl border border-ink/10 p-3">
-              <legend className="px-1 text-sm font-semibold uppercase">{locale}</legend>
+        <div className="mt-6 rounded-xl bg-cream/60 p-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <label className="text-sm font-medium">
+              {labels.translationSource}
+              <select
+                value={translationSource}
+                onChange={(event) => {
+                  const source = locales.find((language) => language === event.target.value);
+                  if (source) changeTranslationSource(source);
+                }}
+                disabled={busy}
+                className="mt-1 min-h-11 w-full rounded-lg border border-ink/15 bg-white px-3 py-2 sm:w-auto"
+              >
+                {locales.map((language) => (
+                  <option key={language} value={language}>{localeNames[language]}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={copyMissingTranslations}
+              disabled={busy}
+              className="min-h-11 rounded-full border border-ink/15 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
+            >
+              {labels.copyMissingTranslations}
+            </button>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-ink/60">{labels.translationHelp}</p>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          {locales.map((language) => (
+            <fieldset key={language} className="rounded-xl border border-ink/10 p-3">
+              <legend className="px-1 text-sm font-semibold uppercase">{language}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">{labels.name}
-                  <input required value={form.translations[locale].name} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], name: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
+                  <input required dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].name} onChange={(event) => updateTranslation(language, "name", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
                 <label className="text-sm">{labels.category}
-                  <input required value={form.translations[locale].category} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], category: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
+                  <input required dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].category} onChange={(event) => updateTranslation(language, "category", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
                 <label className="text-sm sm:col-span-2">{labels.description}
-                  <textarea rows={2} value={form.translations[locale].description} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], description: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
+                  <textarea rows={2} dir={language === "en" ? "ltr" : "rtl"} value={form.translations[language].description} onChange={(event) => updateTranslation(language, "description", event.target.value)} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
               </div>
             </fieldset>

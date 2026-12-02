@@ -57,6 +57,9 @@ export type ProductManagerCopy = {
   editProduct: string;
   addProduct: string;
   enterTranslations: string;
+  translationSource: string;
+  translationHelp: string;
+  copyMissingTranslations: string;
   cancel: string;
   slug: string;
   priceCents: string;
@@ -217,7 +220,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "No products match.",
         editProduct: "Edit product",
         addProduct: "Add product",
-        enterTranslations: "Enter one translation per storefront language.",
+        enterTranslations: "Add product text in one language, then review the other language fields.",
+        translationSource: "Source language",
+        translationHelp: "Empty fields in other languages copy from the source as you type. This is copying, not translation. Existing text is preserved, and every language remains editable.",
+        copyMissingTranslations: "Fill empty language fields",
         cancel: "Cancel",
         slug: "Product slug",
         priceCents: "Price (cents)",
@@ -336,7 +342,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "لا توجد منتجات مطابقة.",
         editProduct: "تعديل المنتج",
         addProduct: "إضافة منتج",
-        enterTranslations: "أدخل ترجمة لكل لغة في المتجر.",
+        enterTranslations: "أدخل بيانات المنتج بلغة واحدة، ثم راجع حقول اللغات الأخرى.",
+        translationSource: "اللغة المصدر",
+        translationHelp: "تُنسخ الحقول الفارغة في اللغات الأخرى من اللغة المصدر أثناء الكتابة؛ هذا نسخ وليس ترجمة آلية. يُحفظ النص الموجود، ويمكنك تعديل كل لغة.",
+        copyMissingTranslations: "ملء حقول اللغات الفارغة",
         cancel: "إلغاء",
         slug: "معرّف المنتج",
         priceCents: "السعر (بالسنت)",
@@ -455,7 +464,10 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "هیچ بەرهەمێکی گونجاو نییە.",
         editProduct: "دەستکاری بەرهەم",
         addProduct: "زیادکردنی بەرهەم",
-        enterTranslations: "بۆ هەر زمانی فرۆشگا وەرگێڕانێک بنووسە.",
+        enterTranslations: "زانیاریی بەرهەم بە یەک زمان بنووسە، پاشان خانەکانی زمانەکانی تر بپشکنە.",
+        translationSource: "زمانی سەرچاوە",
+        translationHelp: "خانە بەتاڵەکانی زمانەکانی تر لە کاتی نووسینەوە لە زمانی سەرچاوە کۆپی دەکرێن؛ ئەمە کۆپیکردنە، نەک وەرگێڕانی ئۆتۆماتیکی. دەقی هەبوو دەمێنێتەوە و دەتوانیت هەر زمانێک دەستکاری بکەیت.",
+        copyMissingTranslations: "پڕکردنەوەی خانە بەتاڵەکان",
         cancel: "پاشگەزبوونەوە",
         slug: "ناسێنەری بەرهەم",
         priceCents: "نرخ (سەنت)",
