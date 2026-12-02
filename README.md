@@ -65,9 +65,9 @@ The public catalog endpoint supports pagination and search: `GET /api/products?l
    git push -u origin main
    ```
 
-2. In Vercel, import the GitHub repository and select the Next.js defaults.
+2. In Vercel, import the GitHub repository, use the repository root as the **Root Directory**, and select **Next.js**. Set the Production Branch to `main`, the Node.js version to 22.x, the Install Command to `npm ci`, and the Build Command to `npm run build` (which generates Prisma Client before running `next build`). Leave the Output Directory at the Next.js default.
 3. Add `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PRODUCT_IMAGES_BUCKET`, and `ADMIN_EMAILS` under the Vercel project's **Settings → Environment Variables** for Production (and Preview if desired). `DIRECT_URL` is only needed on the machine that runs migrations. Never commit `.env` or `.env.local`, expose database credentials, or expose the service-role key to the browser.
-4. Deploy. Vercel will build the app; subsequent pushes to `main` trigger production deployments, while other branches create previews.
+4. Deploy. Check the first deployment's build log to confirm `npm run build` completes successfully. Subsequent pushes to `main` trigger production deployments, while other branches create previews. If a push does not start a deployment, open **Deployments** in Vercel and redeploy the latest `main` commit; make sure **Use existing Build Cache** is disabled if the build appears stale. Confirm the deployment is assigned to the Production environment and that the production domain points to it.
 5. Before deploying a schema change, run `npm.cmd run db:deploy` locally against the production database after reviewing the committed Prisma migration. Vercel builds do not run migrations automatically.
 
 ## Useful commands

@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
+import { storeLocales, type StoreLocale } from "@/lib/i18n";
 
-export const storeLocales = ["en", "ar", "ckb"] as const;
-export type StoreLocale = (typeof storeLocales)[number];
+export { storeLocales };
+export type { StoreLocale };
 
 export type CatalogProduct = {
   id: string;

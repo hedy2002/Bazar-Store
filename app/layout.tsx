@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { PwaRegister } from "@/components/pwa-register";
+import { getDirection, getLocale, localeCookieName } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,13 +12,15 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const locale = getLocale(cookieStore.get(localeCookieName)?.value);
   return (
-    <html>
+    <html lang={locale} dir={getDirection(locale)}>
       <body>
         <PwaRegister />
         {children}

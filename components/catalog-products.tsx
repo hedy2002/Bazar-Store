@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type { CatalogProduct, StoreLocale } from "@/lib/catalog";
 import type { UserRole } from "@/lib/access-control";
+import { getLocaleHref } from "@/lib/i18n";
 
 type Props = {
   locale: StoreLocale;
@@ -254,7 +255,7 @@ export function CatalogProducts({ locale, initialProducts, initialCursor, labels
                   {labels.addToOrder}
                 </button>
               ) : role === null ? (
-                <Link href="/login" className="mt-3 block rounded-full border border-forest/20 px-3 py-2 text-center text-xs font-semibold text-forest">
+                <Link href={getLocaleHref(locale, "/login")} className="mt-3 block rounded-full border border-forest/20 px-3 py-2 text-center text-xs font-semibold text-forest">
                   {labels.signInToOrder}
                 </Link>
               ) : null}

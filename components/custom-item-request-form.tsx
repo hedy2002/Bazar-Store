@@ -5,8 +5,7 @@ import Link from "next/link";
 import { RetailerCity } from "@prisma/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type { UserRole } from "@/lib/access-control";
-
-type StoreLocale = "en" | "ar" | "ckb";
+import { getLocaleHref, type StoreLocale } from "@/lib/i18n";
 
 const cityLabels: Record<RetailerCity, string> = {
   SAYED_SADIQ: "Sayed Sadiq",
@@ -184,7 +183,7 @@ export function CustomItemRequestForm({ locale }: { locale: StoreLocale }) {
           <p className="mt-5 text-sm text-ink/70">Verifying account permissions…</p>
         ) : (
           <p className="mt-5 text-sm text-ink/70">
-            <Link href="/login" className="font-semibold text-forest underline underline-offset-4">{copy.signIn}</Link>
+            <Link href={getLocaleHref(locale, "/login")} className="font-semibold text-forest underline underline-offset-4">{copy.signIn}</Link>
             {message && <span className="ms-2">{message}</span>}
           </p>
         )}

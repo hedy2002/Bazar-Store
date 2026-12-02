@@ -2,6 +2,7 @@
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { getIntlLocale, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
 
 const locales = ["en", "ar", "ckb"] as const;
 type Locale = (typeof locales)[number];
@@ -53,11 +54,19 @@ function emptyForm(): ProductForm {
   };
 }
 
-function formatPrice(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
+function formatPrice(cents: number, currency: string, locale: StoreLocale) {
+  return new Intl.NumberFormat(getIntlLocale(locale), { style: "currency", currency }).format(cents / 100);
 }
 
-export function AdminProductManager({ token }: { token: string }) {
+export function AdminProductManager({
+  token,
+  locale,
+  labels,
+}: {
+  token: string;
+  locale: StoreLocale;
+  labels: ProductManagerCopy;
+}) {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -144,7 +153,7 @@ export function AdminProductManager({ token }: { token: string }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Image upload failed.");
       setForm((current) => ({ ...current, imageUrl: result.imageUrl }));
-      setNotice("Product image uploaded.");
+      setNotice(labels.imageUploaded);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Image upload failed.");
     } finally {
@@ -176,7 +185,7 @@ export function AdminProductManager({ token }: { token: string }) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save product.");
-      setNotice(editingId ? "Product updated." : "Product created.");
+      setNotice(editingId ? labels.productUpdated : labels.productCreated);
       setEditingId(null);
       setForm(emptyForm());
       await refreshProducts();
@@ -188,7 +197,7 @@ export function AdminProductManager({ token }: { token: string }) {
   }
 
   async function deleteProduct(product: AdminProduct) {
-    if (!window.confirm(`Delete "${product.slug}"?`)) return;
+    if (!window.confirm(labels.confirmDelete.replace("{slug}", product.slug))) return;
     setError("");
     setNotice("");
     try {
@@ -199,7 +208,7 @@ export function AdminProductManager({ token }: { token: string }) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not delete product.");
-      setNotice("Product deleted.");
+      setNotice(labels.productDeleted);
       if (editingId === product.id) cancelEdit();
       await refreshProducts();
     } catch (cause) {
@@ -222,22 +231,24 @@ export function AdminProductManager({ token }: { token: string }) {
       <div className="rounded-2xl bg-white p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Products</h2>
-            <p className="mt-1 text-sm text-ink/60">{products.length} catalog products</p>
+            <h2 className="text-xl font-semibold">{labels.products}</h2>
+            <p className="mt-1 text-sm text-ink/60">{labels.catalogProducts.replace("{count}", String(products.length))}</p>
           </div>
           <label className="text-sm">
-            <span className="sr-only">Search admin products</span>
+            <span className="sr-only">{labels.search}</span>
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find a product"
+              placeholder={labels.findProduct}
               className="w-full rounded-xl border border-ink/15 px-3 py-2 sm:w-56"
             />
           </label>
         </div>
         <div className="mt-4 max-h-[42rem] space-y-3 overflow-y-auto">
           {filteredProducts.map((product) => {
-            const name = product.translations.find((item) => item.locale === "en")?.name ?? product.slug;
+            const name = product.translations.find((item) => item.locale === locale)?.name
+              ?? product.translations.find((item) => item.locale === "en")?.name
+              ?? product.slug;
             return (
               <article key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 p-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -255,53 +266,53 @@ export function AdminProductManager({ token }: { token: string }) {
                   )}
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{name}</p>
-                    <p className="text-xs text-ink/55">{product.slug} · stock {product.stock}</p>
-                    <p className="text-xs text-forest">{formatPrice(product.priceCents, product.currency)}{!product.active ? " · hidden" : ""}</p>
+                    <p className="text-xs text-ink/55">{product.slug} · {labels.stock} {product.stock}</p>
+                    <p className="text-xs text-forest">{formatPrice(product.priceCents, product.currency, locale)}{!product.active ? ` · ${labels.hidden}` : ""}</p>
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => editProduct(product)} className="rounded-full border border-ink/15 px-3 py-2 text-sm font-semibold">Edit</button>
-                  <button type="button" onClick={() => void deleteProduct(product)} className="rounded-full border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">Delete</button>
+                  <button type="button" onClick={() => editProduct(product)} className="rounded-full border border-ink/15 px-3 py-2 text-sm font-semibold">{labels.edit}</button>
+                  <button type="button" onClick={() => void deleteProduct(product)} className="rounded-full border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">{labels.delete}</button>
                 </div>
               </article>
             );
           })}
-          {!filteredProducts.length && <p className="py-6 text-center text-sm text-ink/55">No products match.</p>}
+          {!filteredProducts.length && <p className="py-6 text-center text-sm text-ink/55">{labels.noMatches}</p>}
         </div>
       </div>
 
       <form onSubmit={saveProduct} className="rounded-2xl bg-white p-5 sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">{editingId ? "Edit product" : "Add product"}</h2>
-            <p className="mt-1 text-sm text-ink/60">Enter one translation per storefront language.</p>
+            <h2 className="text-xl font-semibold">{editingId ? labels.editProduct : labels.addProduct}</h2>
+            <p className="mt-1 text-sm text-ink/60">{labels.enterTranslations}</p>
           </div>
-          {editingId && <button type="button" onClick={cancelEdit} className="text-sm font-semibold text-forest underline">Cancel</button>}
+          {editingId && <button type="button" onClick={cancelEdit} className="text-sm font-semibold text-forest underline">{labels.cancel}</button>}
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-sm font-medium">Product slug
+          <label className="col-span-2 text-sm font-medium">{labels.slug}
             <input required value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="usb-c-cable" className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
-          <label className="text-sm font-medium">Price (cents)
+          <label className="text-sm font-medium">{labels.priceCents}
             <input required type="number" min="0" step="1" value={form.priceCents} onChange={(event) => setForm({ ...form, priceCents: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
-          <label className="text-sm font-medium">Cost (cents)
+          <label className="text-sm font-medium">{labels.costCents}
             <input required type="number" min="0" step="1" value={form.costPriceCents} onChange={(event) => setForm({ ...form, costPriceCents: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
           <label className="text-sm font-medium">Stock
             <input required type="number" min="0" step="1" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
-          <label className="text-sm font-medium">Currency
+          <label className="text-sm font-medium">{labels.currency}
             <input required minLength={3} maxLength={3} value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
-          <label className="col-span-2 text-sm font-medium">Product image
+          <label className="col-span-2 text-sm font-medium">{labels.image}
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage(event)} disabled={busy} className="mt-2 block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-cream file:px-4 file:py-2" />
-            <input value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} placeholder="Or paste a public HTTPS image URL" className="mt-2 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
+            <input value={form.imageUrl} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} placeholder={labels.imageUrl} className="mt-2 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
           </label>
           <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />
-            Show this product in the storefront
+            {labels.showInStore}
           </label>
         </div>
 
@@ -310,13 +321,13 @@ export function AdminProductManager({ token }: { token: string }) {
             <fieldset key={locale} className="rounded-xl border border-ink/10 p-3">
               <legend className="px-1 text-sm font-semibold uppercase">{locale}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-sm">Name
+                <label className="text-sm">{labels.name}
                   <input required value={form.translations[locale].name} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], name: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
-                <label className="text-sm">Category
+                <label className="text-sm">{labels.category}
                   <input required value={form.translations[locale].category} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], category: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
-                <label className="text-sm sm:col-span-2">Description
+                <label className="text-sm sm:col-span-2">{labels.description}
                   <textarea rows={2} value={form.translations[locale].description} onChange={(event) => setForm({ ...form, translations: { ...form.translations, [locale]: { ...form.translations[locale], description: event.target.value } } })} className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2" />
                 </label>
               </div>
@@ -324,7 +335,7 @@ export function AdminProductManager({ token }: { token: string }) {
           ))}
         </div>
 
-        <label className="mt-5 block text-sm font-medium">Mobile accessory specifications (JSON)
+        <label className="mt-5 block text-sm font-medium">{labels.specifications}
           <textarea
             rows={5}
             value={form.specifications}
@@ -333,12 +344,12 @@ export function AdminProductManager({ token }: { token: string }) {
             className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5 font-mono text-xs"
           />
         </label>
-        <p className="mt-1 text-xs text-ink/55">Use text, number, or true/false values for properties such as brand, model, compatibility, connector, color, or warranty.</p>
+        <p className="mt-1 text-xs text-ink/55">{labels.specificationsHelp}</p>
 
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         {notice && <p role="status" className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
         <button disabled={busy} className="mt-5 w-full rounded-full bg-forest px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {busy ? "Saving…" : editingId ? "Save changes" : "Add product"}
+          {busy ? labels.saving : editingId ? labels.saveChanges : labels.addProduct}
         </button>
       </form>
     </section>

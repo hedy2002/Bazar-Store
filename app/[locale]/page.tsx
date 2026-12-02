@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getCatalogProducts, storeLocales, type StoreLocale } from "@/lib/catalog";
 import { CustomItemRequestForm } from "@/components/custom-item-request-form";
 import { CatalogProducts } from "@/components/catalog-products";
+import { LocaleSwitcher } from "@/components/locale-switcher";
+import { getLocaleHref } from "@/lib/i18n";
 
 const locales = storeLocales;
 
@@ -11,6 +13,8 @@ const content: Record<
   {
     direction: "ltr" | "rtl";
     language: string;
+    ordersLink: string;
+    signInLink: string;
     announcement: string;
     search: string;
     cart: string;
@@ -43,6 +47,8 @@ const content: Record<
   en: {
     direction: "ltr",
     language: "English",
+    ordersLink: "Orders",
+    signInLink: "Sign in",
     announcement: "A little something good, delivered to your door.",
     search: "Search the store",
     cart: "Orders",
@@ -75,6 +81,8 @@ const content: Record<
   ar: {
     direction: "rtl",
     language: "العربية",
+    ordersLink: "الطلبات",
+    signInLink: "تسجيل الدخول",
     announcement: "أشياء جميلة تصلك حتى باب بيتك.",
     search: "ابحث في المتجر",
     cart: "الطلبات",
@@ -106,6 +114,8 @@ const content: Record<
   ckb: {
     direction: "rtl",
     language: "کوردی",
+    ordersLink: "داواکارییەکان",
+    signInLink: "بچۆ ژوورەوە",
     announcement: "شتێکی جوان، ڕاستەوخۆ بۆ دەرگای ماڵت.",
     search: "لە فرۆشگا بگەڕێ",
     cart: "داواکارییەکان",
@@ -165,30 +175,16 @@ export default async function StorePage({
           bazar<span className="text-lime">.</span>
         </Link>
 
-        <nav aria-label="Language" className="flex items-center gap-1 rounded-full bg-white p-1 text-xs font-semibold shadow-sm">
-          {locales.map((option) => (
-            <Link
-              key={option}
-              href={`/${option}`}
-              hrefLang={option}
-              aria-current={option === selectedLocale ? "page" : undefined}
-              className={`rounded-full px-3 py-2 transition ${
-                option === selectedLocale ? "bg-forest text-white" : "text-ink/60 hover:text-ink"
-              }`}
-            >
-              {content[option].language}
-            </Link>
-          ))}
-        </nav>
+        <LocaleSwitcher locale={selectedLocale} />
 
         <div className="flex items-center gap-3">
-          <Link href="/orders" className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
-            Orders
+          <Link href={getLocaleHref(selectedLocale, "/orders")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
+            {copy.ordersLink}
           </Link>
-          <Link href="/login" className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
-            Sign in
+          <Link href={getLocaleHref(selectedLocale, "/login")} className="hidden text-sm font-semibold text-ink/70 hover:text-forest sm:inline">
+            {copy.signInLink}
           </Link>
-          <Link href="/orders" className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold transition hover:bg-white">
+          <Link href={getLocaleHref(selectedLocale, "/orders")} className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-semibold transition hover:bg-white">
             {copy.cart}
           </Link>
         </div>
