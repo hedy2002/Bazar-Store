@@ -36,16 +36,52 @@ function money(cents: number, currency: string, locale: StoreLocale) {
   return new Intl.NumberFormat(getIntlLocale(locale), { style: "currency", currency }).format(cents / 100);
 }
 
-async function fetchAdminData(token: string, city: string) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function readAdminResponse(response: Response, invalidResponseMessage: string) {
+  try {
+    const body: unknown = await response.json();
+    if (isRecord(body)) return body;
+  } catch {
+    throw new Error(invalidResponseMessage);
+  }
+  throw new Error(invalidResponseMessage);
+}
+
+function getApiError(body: Record<string, unknown>, fallback: string) {
+  return typeof body.error === "string" ? body.error : fallback;
+}
+
+async function fetchAdminData(token: string, city: string, labels: AdminCopy) {
   const suffix = city ? `?city=${encodeURIComponent(city)}` : "";
   const headers = { Authorization: `Bearer ${token}` };
-  const [orderResponse, requestResponse] = await Promise.all([
-    fetch(`/api/admin/orders${suffix}`, { headers, cache: "no-store" }),
-    fetch(`/api/admin/item-requests${suffix}`, { headers, cache: "no-store" }),
+  let orderResponse: Response;
+  let requestResponse: Response;
+  try {
+    [orderResponse, requestResponse] = await Promise.all([
+      fetch(`/api/admin/orders${suffix}`, { headers, cache: "no-store" }),
+      fetch(`/api/admin/item-requests${suffix}`, { headers, cache: "no-store" }),
+    ]);
+  } catch {
+    throw new Error(labels.adminLoadFailed);
+  }
+
+  const [orderBody, requestBody] = await Promise.all([
+    readAdminResponse(orderResponse, labels.invalidAdminResponse),
+    readAdminResponse(requestResponse, labels.invalidAdminResponse),
   ]);
-  const [orderBody, requestBody] = await Promise.all([orderResponse.json(), requestResponse.json()]);
-  if (!orderResponse.ok) throw new Error(orderBody.error ?? "Could not load orders.");
-  if (!requestResponse.ok) throw new Error(requestBody.error ?? "Could not load item requests.");
+  if (!orderResponse.ok) {
+    if (orderBody.errorCode === "ORDERS_SCHEMA_MISMATCH") throw new Error(labels.ordersSchemaError);
+    if (orderBody.errorCode === "ORDERS_DATABASE_ACCESS") throw new Error(labels.ordersPermissionError);
+    if (orderResponse.status >= 500) throw new Error(labels.ordersLoadFailed);
+    throw new Error(getApiError(orderBody, labels.ordersLoadFailed));
+  }
+  if (!requestResponse.ok) throw new Error(getApiError(requestBody, labels.adminLoadFailed));
+  if (!Array.isArray(orderBody.orders) || !Array.isArray(requestBody.requests)) {
+    throw new Error(labels.invalidAdminResponse);
+  }
   return { orders: orderBody.orders as AdminOrder[], requests: requestBody.requests as AdminItemRequest[] };
 }
 
@@ -60,34 +96,50 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const supabase = createSupabaseBrowserClient();
-    supabase.auth.getSession().then(({ data }) => {
-      setToken(data.session?.access_token ?? null);
-      setEmail(data.session?.user.email ?? "");
-    });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
       setToken(session?.access_token ?? null);
       setEmail(session?.user.email ?? "");
+      if (session) setError("");
     });
-    return () => listener.subscription.unsubscribe();
-  }, []);
+    void supabase.auth.getSession()
+      .then(({ data, error: sessionError }) => {
+        if (!active) return;
+        if (sessionError) {
+          setError(labels.sessionLoadFailed);
+          return;
+        }
+        setToken(data.session?.access_token ?? null);
+        setEmail(data.session?.user.email ?? "");
+        setError("");
+      })
+      .catch(() => {
+        if (active) setError(labels.sessionLoadFailed);
+      });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [labels.sessionLoadFailed]);
 
   const refreshData = useCallback(async () => {
     if (!token) return;
     try {
-      const data = await fetchAdminData(token, city);
+      const data = await fetchAdminData(token, city, labels);
       setOrders(data.orders);
       setRequests(data.requests);
       setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load admin data.");
     }
-  }, [city, token]);
+  }, [city, labels, token]);
 
   useEffect(() => {
     if (!token) return;
     let active = true;
-    void fetchAdminData(token, city)
+    void fetchAdminData(token, city, labels)
       .then((data) => {
         if (!active) return;
         setOrders(data.orders);
@@ -100,7 +152,7 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
     return () => {
       active = false;
     };
-  }, [city, token]);
+  }, [city, labels, token]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,11 +238,12 @@ export function AdminDashboard({ locale, labels }: { locale: StoreLocale; labels
     return (
       <main lang={locale} dir={getDirection(locale)} className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-12">
         <Link href={`/${locale}`} className="text-2xl font-black tracking-[-0.08em] text-forest">bazar.</Link>
-      <div className="mt-5"><LocaleSwitcher locale={locale} /></div>
-      <h1 className="mt-8 text-3xl font-semibold">{labels.adminSignIn}</h1>
+        <div className="mt-5"><LocaleSwitcher locale={locale} /></div>
+        <h1 className="mt-8 text-3xl font-semibold">{labels.adminSignIn}</h1>
         <p className="mt-3 text-sm leading-6 text-ink/65">
-        <Link href="/login" className="font-semibold text-forest underline">{labels.adminSignIn}</Link>. {labels.adminEmailNote}
+          <Link href="/login" className="font-semibold text-forest underline">{labels.adminSignIn}</Link>. {labels.adminEmailNote}
         </p>
+        {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       </main>
     );
   }

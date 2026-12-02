@@ -285,6 +285,13 @@ export function AdminProductManager({
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locales.some((language) =>
+      !form.translations[language].name.trim() || !form.translations[language].category.trim(),
+    )) {
+      setError(labels.requiredFields);
+      setNotice("");
+      return;
+    }
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) {
       setError(labels.slugInvalid);
       setNotice("");
@@ -317,7 +324,7 @@ export function AdminProductManager({
       setSlugManuallyEdited(false);
       await refreshProducts();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save product.");
+      setError(cause instanceof TypeError ? labels.saveFailed : cause instanceof Error ? cause.message : labels.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -408,7 +415,14 @@ export function AdminProductManager({
         </div>
       </div>
 
-      <form onSubmit={saveProduct} className="min-w-0 rounded-2xl bg-white p-4 sm:p-7">
+      <form
+        onSubmit={saveProduct}
+        onInvalid={() => {
+          setError(labels.requiredFields);
+          setNotice("");
+        }}
+        className="min-w-0 rounded-2xl bg-white p-4 sm:p-7"
+      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">{editingId ? labels.editProduct : labels.addProduct}</h2>

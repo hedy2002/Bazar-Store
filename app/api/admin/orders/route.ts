@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { RetailerCity } from "@prisma/client";
+import { Prisma, RetailerCity } from "@prisma/client";
 import { canManageOrders, getRequestUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -54,7 +54,35 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error) {
-    console.error("Failed to load the administrator order list.", error);
-    return NextResponse.json({ error: "Unable to load orders." }, { status: 500 });
+    const errorCode = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : undefined;
+    console.error("Failed to load the administrator order list.", { errorCode, error });
+
+    if (errorCode === "P2021" || errorCode === "P2022") {
+      return NextResponse.json(
+        {
+          errorCode: "ORDERS_SCHEMA_MISMATCH",
+          error: "Orders cannot be loaded because the database schema is outdated. Apply pending Prisma migrations.",
+        },
+        { status: 500 },
+      );
+    }
+
+    if (errorCode === "P1010") {
+      return NextResponse.json(
+        {
+          errorCode: "ORDERS_DATABASE_ACCESS",
+          error: "Orders cannot be loaded because the server database role lacks access. Check database permissions.",
+        },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        errorCode: "ORDERS_LOAD_FAILED",
+        error: "Unable to load orders because the server could not query the database. Check database connectivity and permissions, then try again.",
+      },
+      { status: 500 },
+    );
   }
 }

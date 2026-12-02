@@ -61,6 +61,8 @@ export type ProductManagerCopy = {
   slug: string;
   slugInvalid: string;
   invalidResponse: string;
+  requiredFields: string;
+  saveFailed: string;
   priceCents: string;
   costCents: string;
   currency: string;
@@ -123,6 +125,12 @@ export type AdminCopy = {
   itemRequests: string;
   noRequests: string;
   addressMissing: string;
+  adminLoadFailed: string;
+  sessionLoadFailed: string;
+  invalidAdminResponse: string;
+  ordersLoadFailed: string;
+  ordersSchemaError: string;
+  ordersPermissionError: string;
   cities: Record<"SAYED_SADIQ" | "HALABJA_TAZA" | "DARBANDIKHAN" | "SHARAZOOR", string>;
   orderStatuses: Record<"PENDING" | "PROCESSING" | "OUT_FOR_DELIVERY" | "DELIVERED", string>;
   requestStatuses: Record<"SUBMITTED" | "REVIEWING" | "APPROVED" | "DECLINED", string>;
@@ -188,6 +196,12 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
       itemRequests: "Custom item requests",
       noRequests: "No item requests yet.",
       addressMissing: "Address not provided on legacy order",
+      adminLoadFailed: "Could not reach the admin service. Check your connection and try again.",
+      sessionLoadFailed: "Could not read your sign-in session. Please sign out and sign in again.",
+      invalidAdminResponse: "The server returned an invalid response. Refresh the page and try again.",
+      ordersLoadFailed: "Orders could not be loaded. Check the server database connection and try again.",
+      ordersSchemaError: "Orders could not be loaded because the database schema is outdated. Apply pending Prisma migrations.",
+      ordersPermissionError: "Orders could not be loaded because the database role lacks access. Check server database permissions.",
       cities: {
         SAYED_SADIQ: "Sayed Sadiq",
         HALABJA_TAZA: "Halabja Taza",
@@ -223,6 +237,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         slug: "Product slug",
         slugInvalid: "Use lowercase English letters, numbers, and single hyphens in the slug.",
         invalidResponse: "The server returned an invalid response. Please try again.",
+        requiredFields: "Complete all required fields, including a name and category in each language.",
+        saveFailed: "Could not save the product. Check your connection and try again.",
         priceCents: "Price (cents)",
         costCents: "Cost (cents)",
         currency: "Currency",
@@ -308,6 +324,12 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
       itemRequests: "طلبات المنتجات المخصصة",
       noRequests: "لا توجد طلبات منتجات بعد.",
       addressMissing: "العنوان غير متوفر في الطلب القديم",
+      adminLoadFailed: "تعذّر الاتصال بخدمة الإدارة. تحقق من اتصالك وحاول مرة أخرى.",
+      sessionLoadFailed: "تعذّرت قراءة جلسة الدخول. سجّل الخروج ثم سجّل الدخول مجدداً.",
+      invalidAdminResponse: "أعاد الخادم استجابة غير صالحة. حدّث الصفحة وحاول مرة أخرى.",
+      ordersLoadFailed: "تعذّر تحميل الطلبات. تحقق من اتصال الخادم بقاعدة البيانات وحاول مجدداً.",
+      ordersSchemaError: "تعذّر تحميل الطلبات لأن مخطط قاعدة البيانات قديم. طبّق ترحيلات Prisma المعلّقة.",
+      ordersPermissionError: "تعذّر تحميل الطلبات لأن دور قاعدة البيانات لا يملك الصلاحية المطلوبة. تحقق من أذونات الخادم.",
       cities: {
         SAYED_SADIQ: "سيد صادق",
         HALABJA_TAZA: "حلبجة تازة",
@@ -343,6 +365,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         slug: "معرّف المنتج",
         slugInvalid: "استخدم أحرفاً إنجليزية صغيرة وأرقاماً وواصلات مفردة في المعرّف.",
         invalidResponse: "أعاد الخادم استجابة غير صالحة. حاول مرة أخرى.",
+        requiredFields: "أكمل جميع الحقول المطلوبة، بما فيها الاسم والفئة بكل لغة.",
+        saveFailed: "تعذّر حفظ المنتج. تحقق من اتصالك وحاول مرة أخرى.",
         priceCents: "السعر (بالسنت)",
         costCents: "التكلفة (بالسنت)",
         currency: "العملة",
@@ -428,6 +452,12 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
       itemRequests: "داواکاری بەرهەمی تایبەت",
       noRequests: "هێشتا هیچ داواکارییەکی بەرهەم نییە.",
       addressMissing: "ناونیشان لە داواکارییە کۆنەکەدا نەنووسراوە",
+      adminLoadFailed: "پەیوەندی بە خزمەتگوزاریی بەڕێوەبەرایەتییەوە نەکرا. پەیوەندیی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدەوە.",
+      sessionLoadFailed: "نەتوانرا دانیشتنی چوونەژوورەوە بخوێندرێتەوە. بچۆ دەرەوە و دووبارە بچۆ ژوورەوە.",
+      invalidAdminResponse: "وەڵامی سێرڤەر دروست نییە. پەڕەکە نوێ بکەرەوە و دووبارە هەوڵ بدەوە.",
+      ordersLoadFailed: "نەتوانرا داواکارییەکان باربکرێن. پەیوەندیی سێرڤەر بە بنکەدراوە بپشکنە و دووبارە هەوڵ بدەوە.",
+      ordersSchemaError: "نەتوانرا داواکارییەکان باربکرێن چونکە سکیمای بنکەدراوە کۆنە. گۆڕانکارییە چاوەڕوانەکانی Prisma جێبەجێ بکە.",
+      ordersPermissionError: "نەتوانرا داواکارییەکان باربکرێن چونکە ڕۆڵی بنکەدراوە دەسەڵاتی پێویستی نییە. مۆڵەتەکانی سێرڤەر بپشکنە.",
       cities: {
         SAYED_SADIQ: "سەید سادق",
         HALABJA_TAZA: "هەڵەبجە تازە",
@@ -463,6 +493,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         slug: "ناسێنەری بەرهەم",
         slugInvalid: "ناسێنەر تەنها پیتی بچوکی ئینگلیزی، ژمارە و هێڵی ناوەڕاستی تاک بگرێتەوە.",
         invalidResponse: "وەڵامی سێرڤەر دروست نییە. تکایە دووبارە هەوڵ بدەوە.",
+        requiredFields: "هەموو خانە پێویستەکان پڕبکەرەوە؛ ناو و جۆری بەرهەمیش بۆ هەر زمانێک پێویستن.",
+        saveFailed: "نەتوانرا بەرهەم پاشەکەوت بکرێت. پەیوەندیی ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدەوە.",
         priceCents: "نرخ (سەنت)",
         costCents: "تێچوو (سەنت)",
         currency: "دراو",
