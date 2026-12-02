@@ -68,17 +68,17 @@ The storefront, sign-in page, and admin dashboard support:
 - **Arabic (`ar`)** — right-to-left (RTL)
 - **Central Kurdish (`ckb`)** — right-to-left (RTL)
 
-Use the language switcher on the storefront, login page, or admin dashboard. The selected language is remembered in the browser, and switching on login or admin updates that page directly. Product names and categories must be provided in all three languages. The manual product form can copy a selected source language into empty fields as you type; this is a copy, not a machine translation. The `/orders` and invoice pages are currently English-only.
+Use the language switcher on the storefront, login page, or admin dashboard. The selected language is remembered in the browser, and switching on login or admin updates that page directly. Product names and categories must be entered in all three languages. The `/orders` and invoice pages are currently English-only.
 
 ## 4. Add a product manually
 
 1. Sign in with an authorized store-owner account at `/login`, then open `/admin`.
 2. In the product form, enter a unique **slug**, such as `usb-c-cable`. It must contain lowercase English letters, numbers, and single hyphens between parts.
 3. Enter **price**, **cost price**, and **stock** as non-negative whole numbers. Prices are stored as integer cents: `1250` represents `12.50` in the selected currency. Enter a three-letter currency code, for example `USD`.
-4. Optionally add up to 12 images using **Choose from device** to select multiple gallery/files, **Take a photo** to open the device camera, or the HTTPS URL field. JPEG, PNG, WebP, HEIC/HEIF, GIF, AVIF, BMP, TIFF, and SVG are accepted. Each source file can be up to 20 MB and 40 megapixels. Larger files are compressed in the browser to fit the serverless upload limit, then resized and stored as WebP. If the browser cannot decode a selected format for compression, use a smaller file or convert it to a supported format.
+4. Optionally add up to 12 images using the single **Choose images** control or the HTTPS URL field. On supported phones, the device picker offers camera capture as well as gallery/files. JPEG, PNG, WebP, HEIC/HEIF, GIF, AVIF, BMP, TIFF, and SVG are accepted. Each source file can be up to 20 MB and 40 megapixels. Larger files are compressed in the browser to fit the serverless upload limit, then resized and stored as WebP. If the browser cannot decode a selected format for compression, use a smaller file or convert it to a supported format.
 5. Reorder images with the arrow controls or choose **Make cover**. The first image is the primary image shown on product cards. Remove images you do not need, then save the product.
-6. Choose a **Source language** and enter the name, category, and optional description there first. Empty fields in the other locales copy as you type. For existing text, use **Fill empty language fields**. Review and manually edit each locale as needed; copied text is not translated. Names and categories are required in all three locales: `en`, `ar`, and `ckb`.
-7. Optionally enter specifications as a JSON object, for example:
+6. Enter the product **name** and **category** directly in each of the three locales: `en`, `ar`, and `ckb`. These fields are required for every language. Descriptions are optional and can be entered separately for each language.
+7. Optionally enter specifications as a JSON object or plain text. Plain text is stored as a `details` value; leave the field empty to clear it. For example:
 
    ```json
    {

@@ -57,11 +57,10 @@ export type ProductManagerCopy = {
   editProduct: string;
   addProduct: string;
   enterTranslations: string;
-  translationSource: string;
-  translationHelp: string;
-  copyMissingTranslations: string;
   cancel: string;
   slug: string;
+  slugInvalid: string;
+  invalidResponse: string;
   priceCents: string;
   costCents: string;
   currency: string;
@@ -69,7 +68,6 @@ export type ProductManagerCopy = {
   imageUrl: string;
   imageHelp: string;
   gallery: string;
-  camera: string;
   addImageUrl: string;
   primaryImage: string;
   setPrimaryImage: string;
@@ -220,20 +218,18 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "No products match.",
         editProduct: "Edit product",
         addProduct: "Add product",
-        enterTranslations: "Add product text in one language, then review the other language fields.",
-        translationSource: "Source language",
-        translationHelp: "Empty fields in other languages copy from the source as you type. This is copying, not translation. Existing text is preserved, and every language remains editable.",
-        copyMissingTranslations: "Fill empty language fields",
+        enterTranslations: "Enter one translation per storefront language.",
         cancel: "Cancel",
         slug: "Product slug",
+        slugInvalid: "Use lowercase English letters, numbers, and single hyphens in the slug.",
+        invalidResponse: "The server returned an invalid response. Please try again.",
         priceCents: "Price (cents)",
         costCents: "Cost (cents)",
         currency: "Currency",
         image: "Product image",
           imageUrl: "Paste a public HTTPS image URL",
-          imageHelp: "Add up to 12 images (up to 20 MB and 40 megapixels each). Larger photos and BMP files are converted in your browser, then resized and saved as WebP. Supported: JPEG, PNG, WebP, HEIC/HEIF, GIF, AVIF, BMP, TIFF, and SVG.",
-          gallery: "Choose from device",
-          camera: "Take a photo",
+          imageHelp: "Add up to 12 images (up to 20 MB and 40 megapixels each). On supported phones, the device picker lets you take a photo or choose from the gallery/files. Images are resized and saved as WebP. Supported: JPEG, PNG, WebP, HEIC/HEIF, GIF, AVIF, BMP, TIFF, and SVG.",
+          gallery: "Choose images",
           addImageUrl: "Add image URL",
           primaryImage: "Cover image",
           setPrimaryImage: "Make cover",
@@ -247,8 +243,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         name: "Name",
         category: "Category",
         description: "Description",
-        specifications: "Mobile accessory specifications (JSON)",
-        specificationsHelp: "Use text, number, or true/false values for properties such as brand, model, compatibility, connector, color, or warranty.",
+        specifications: "Mobile accessory specifications",
+        specificationsHelp: "Enter a JSON object or plain text; plain text is saved as details. Leave empty to clear.",
         saving: "Saving…",
         saveChanges: "Save changes",
         productCreated: "Product created.",
@@ -342,20 +338,18 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "لا توجد منتجات مطابقة.",
         editProduct: "تعديل المنتج",
         addProduct: "إضافة منتج",
-        enterTranslations: "أدخل بيانات المنتج بلغة واحدة، ثم راجع حقول اللغات الأخرى.",
-        translationSource: "اللغة المصدر",
-        translationHelp: "تُنسخ الحقول الفارغة في اللغات الأخرى من اللغة المصدر أثناء الكتابة؛ هذا نسخ وليس ترجمة آلية. يُحفظ النص الموجود، ويمكنك تعديل كل لغة.",
-        copyMissingTranslations: "ملء حقول اللغات الفارغة",
+        enterTranslations: "أدخل ترجمة لكل لغة في المتجر.",
         cancel: "إلغاء",
         slug: "معرّف المنتج",
+        slugInvalid: "استخدم أحرفاً إنجليزية صغيرة وأرقاماً وواصلات مفردة في المعرّف.",
+        invalidResponse: "أعاد الخادم استجابة غير صالحة. حاول مرة أخرى.",
         priceCents: "السعر (بالسنت)",
         costCents: "التكلفة (بالسنت)",
         currency: "العملة",
         image: "صور المنتج",
         imageUrl: "ألصق رابط صورة HTTPS عاماً",
-        imageHelp: "أضف حتى 12 صورة (حتى 20 ميغابايت و40 ميغابكسل للصورة). تُحوّل الصور الكبيرة وصور BMP في المتصفح ثم تُصغّر وتُحفظ بصيغة WebP. الصيغ المدعومة: JPEG وPNG وWebP وHEIC/HEIF وGIF وAVIF وBMP وTIFF وSVG.",
-        gallery: "اختيار من الجهاز",
-        camera: "التقاط صورة",
+        imageHelp: "أضف حتى 12 صورة (حتى 20 ميغابايت و40 ميغابكسل للصورة). في الهواتف المدعومة يتيح منتقي الجهاز التقاط صورة أو اختيارها من المعرض والملفات. تُصغّر الصور وتُحفظ بصيغة WebP. الصيغ المدعومة: JPEG وPNG وWebP وHEIC/HEIF وGIF وAVIF وBMP وTIFF وSVG.",
+        gallery: "اختيار الصور",
         addImageUrl: "إضافة رابط صورة",
         primaryImage: "الصورة الرئيسية",
         setPrimaryImage: "تعيين كصورة رئيسية",
@@ -369,8 +363,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         name: "الاسم",
         category: "الفئة",
         description: "الوصف",
-        specifications: "مواصفات ملحق الهاتف (JSON)",
-        specificationsHelp: "استخدم نصاً أو رقماً أو true/false لخصائص مثل العلامة والطراز والتوافق والموصل واللون والضمان.",
+        specifications: "مواصفات ملحق الهاتف",
+        specificationsHelp: "أدخل كائن JSON أو نصاً عادياً؛ يُحفظ النص العادي ضمن التفاصيل. اتركه فارغاً للمسح.",
         saving: "جارٍ الحفظ…",
         saveChanges: "حفظ التغييرات",
         productCreated: "تم إنشاء المنتج.",
@@ -464,20 +458,18 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         noMatches: "هیچ بەرهەمێکی گونجاو نییە.",
         editProduct: "دەستکاری بەرهەم",
         addProduct: "زیادکردنی بەرهەم",
-        enterTranslations: "زانیاریی بەرهەم بە یەک زمان بنووسە، پاشان خانەکانی زمانەکانی تر بپشکنە.",
-        translationSource: "زمانی سەرچاوە",
-        translationHelp: "خانە بەتاڵەکانی زمانەکانی تر لە کاتی نووسینەوە لە زمانی سەرچاوە کۆپی دەکرێن؛ ئەمە کۆپیکردنە، نەک وەرگێڕانی ئۆتۆماتیکی. دەقی هەبوو دەمێنێتەوە و دەتوانیت هەر زمانێک دەستکاری بکەیت.",
-        copyMissingTranslations: "پڕکردنەوەی خانە بەتاڵەکان",
+        enterTranslations: "بۆ هەر زمانی فرۆشگا وەرگێڕانێک بنووسە.",
         cancel: "پاشگەزبوونەوە",
         slug: "ناسێنەری بەرهەم",
+        slugInvalid: "ناسێنەر تەنها پیتی بچوکی ئینگلیزی، ژمارە و هێڵی ناوەڕاستی تاک بگرێتەوە.",
+        invalidResponse: "وەڵامی سێرڤەر دروست نییە. تکایە دووبارە هەوڵ بدەوە.",
         priceCents: "نرخ (سەنت)",
         costCents: "تێچوو (سەنت)",
         currency: "دراو",
         image: "وێنەکانی بەرهەم",
         imageUrl: "بەستەری گشتی HTTPS بۆ وێنە دابنێ",
-        imageHelp: "تا ١٢ وێنە زیاد بکە (بۆ هەر وێنەیەک تا ٢٠ مێگابایت و ٤٠ مێگاپیکسڵ). وێنە گەورەکان و BMP لە وێبگەڕەکەدا دەگۆڕدرێن، پاشان بچووک و بە شێوەی WebP پاشەکەوت دەکرێن. جۆرە پشتگیریکراوەکان: JPEG، PNG، WebP، HEIC/HEIF، GIF، AVIF، BMP، TIFF و SVG.",
-        gallery: "لە ئامێر هەڵبژێرە",
-        camera: "وێنە بگرە",
+        imageHelp: "تا ١٢ وێنە زیاد بکە (بۆ هەر وێنەیەک تا ٢٠ مێگابایت و ٤٠ مێگاپیکسڵ). لە مۆبایلی پشتگیریکراودا، هەڵبژێری ئامێر ڕێگەت پێدەدات وێنە بگریت یان لە گەلەری و فایلەکان هەڵیبژێریت. وێنەکان بچووک و بە شێوەی WebP پاشەکەوت دەکرێن. جۆرە پشتگیریکراوەکان: JPEG، PNG، WebP، HEIC/HEIF، GIF، AVIF، BMP، TIFF و SVG.",
+        gallery: "وێنەکان هەڵبژێرە",
         addImageUrl: "زیادکردنی بەستەری وێنە",
         primaryImage: "وێنەی سەرەکی",
         setPrimaryImage: "بیکە بە وێنەی سەرەکی",
@@ -491,8 +483,8 @@ export const messages: Record<StoreLocale, LocaleMessages> = {
         name: "ناو",
         category: "جۆر",
         description: "وەسف",
-        specifications: "تایبەتمەندییەکانی ئامێری مۆبایل (JSON)",
-        specificationsHelp: "بۆ تایبەتمەندییەکانی وەک براند، مۆدێل، گونجاوی، پێوەر، ڕەنگ یان گەرەنتی دەق، ژمارە یان true/false بەکاربهێنە.",
+        specifications: "تایبەتمەندییەکانی ئامێری مۆبایل",
+        specificationsHelp: "ئۆبجێکتی JSON یان دەقی ئاسایی بنووسە؛ دەقی ئاسایی وەک وردەکاری پاشەکەوت دەکرێت. بۆ پاککردنەوە بەتاڵی بهێڵەوە.",
         saving: "پاشەکەوتکردن…",
         saveChanges: "پاشەکەوتکردنی گۆڕانکارییەکان",
         productCreated: "بەرهەم دروستکرا.",

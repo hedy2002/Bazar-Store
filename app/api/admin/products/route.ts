@@ -416,8 +416,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    console.error("Failed to import products.", error);
-    return NextResponse.json({ error: "Unable to import products. No partial import was saved." }, { status: 500 });
+    const savingProduct = request.headers.get("content-type")?.includes("application/json") ?? false;
+    console.error(savingProduct ? "Failed to create a product." : "Failed to import products.", error);
+    return NextResponse.json(
+      {
+        error: savingProduct
+          ? "Unable to save the product. The database could not complete the request; please try again."
+          : "Unable to import products. No partial import was saved.",
+      },
+      { status: 500 },
+    );
   }
 }
 
@@ -467,7 +475,10 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "A product with that slug already exists." }, { status: 409 });
     }
     console.error("Failed to update product.", error);
-    return NextResponse.json({ error: "Unable to update product." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Unable to save product changes. The database could not complete the request; please try again." },
+      { status: 500 },
+    );
   }
 }
 

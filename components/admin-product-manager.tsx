@@ -2,7 +2,7 @@
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import { getIntlLocale, localeNames, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
+import { getIntlLocale, type ProductManagerCopy, type StoreLocale } from "@/lib/i18n";
 import { prepareImageUpload } from "@/lib/client-image-upload";
 
 const locales = ["en", "ar", "ckb"] as const;
@@ -13,13 +13,8 @@ type ProductTranslation = {
   category: string;
   description: string | null;
 };
-type TranslationField = "name" | "category" | "description";
 const maxProductImages = 12;
 const imageAccept = "image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.svg";
-
-function translationFieldKey(locale: Locale, field: TranslationField) {
-  return `${locale}:${field}`;
-}
 
 type AdminProduct = {
   id: string;
@@ -68,6 +63,33 @@ function formatPrice(cents: number, currency: string, locale: StoreLocale) {
   return new Intl.NumberFormat(getIntlLocale(locale), { style: "currency", currency }).format(cents / 100);
 }
 
+function slugifyProductName(name: string) {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function readApiResponse(response: Response, invalidResponseMessage: string) {
+  try {
+    const body: unknown = await response.json();
+    if (isRecord(body)) return body;
+  } catch {
+    throw new Error(invalidResponseMessage);
+  }
+  throw new Error(invalidResponseMessage);
+}
+
+function getApiError(result: Record<string, unknown>, fallback: string) {
+  return typeof result.error === "string" ? result.error : fallback;
+}
+
 export function AdminProductManager({
   token,
   locale,
@@ -79,8 +101,7 @@ export function AdminProductManager({
 }) {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [form, setForm] = useState<ProductForm>(emptyForm);
-  const [translationSource, setTranslationSource] = useState<Locale>(locale);
-  const [autoFilledFields, setAutoFilledFields] = useState<Set<string>>(() => new Set());
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [imageUrlDraft, setImageUrlDraft] = useState("");
@@ -93,10 +114,11 @@ export function AdminProductManager({
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? "Could not load products.");
-    return result.products;
-  }, [token]);
+    const result = await readApiResponse(response, labels.invalidResponse);
+    if (!response.ok) throw new Error(getApiError(result, "Could not load products."));
+    if (!Array.isArray(result.products)) throw new Error(labels.invalidResponse);
+    return result.products as AdminProduct[];
+  }, [labels.invalidResponse, token]);
 
   const refreshProducts = useCallback(async () => {
     setProducts(await loadProducts());
@@ -119,7 +141,7 @@ export function AdminProductManager({
 
   function editProduct(product: AdminProduct) {
     setImageUrlDraft("");
-    setAutoFilledFields(new Set());
+    setSlugManuallyEdited(true);
     const translations = emptyForm().translations;
     for (const translation of product.translations) {
       translations[translation.locale] = {
@@ -150,73 +172,29 @@ export function AdminProductManager({
 
   function cancelEdit() {
     setEditingId(null);
-    setAutoFilledFields(new Set());
+    setSlugManuallyEdited(false);
     setImageUrlDraft("");
     setForm(emptyForm());
     setError("");
   }
 
-  function updateTranslation(language: Locale, field: TranslationField, value: string) {
+  function updateTranslation(language: Locale, field: "name" | "category" | "description", value: string) {
     const translations = { ...form.translations };
     translations[language] = { ...translations[language], [field]: value };
-    const nextAutoFilledFields = new Set(autoFilledFields);
-    nextAutoFilledFields.delete(translationFieldKey(language, field));
-
-    if (language === translationSource) {
-      for (const target of locales) {
-        if (target === translationSource) continue;
-        const key = translationFieldKey(target, field);
-        const targetValue = translations[target][field];
-        if (!targetValue.trim() || nextAutoFilledFields.has(key)) {
-          translations[target] = { ...translations[target], [field]: value };
-          nextAutoFilledFields.add(key);
-        }
+    let slug = form.slug;
+    if (field === "name" && !slugManuallyEdited) {
+      const nameForSlug = translations.en.name.trim()
+        || translations.ar.name.trim()
+        || translations.ckb.name.trim();
+      const generatedSlug = slugifyProductName(nameForSlug);
+      if (generatedSlug) {
+        slug = generatedSlug;
+      } else if (!slug || /^item-\d+$/.test(slug)) {
+        slug = slug || `item-${Date.now()}`;
       }
     }
 
-    setForm({ ...form, translations });
-    setAutoFilledFields(nextAutoFilledFields);
-  }
-
-  function changeTranslationSource(source: Locale) {
-    const translations = { ...form.translations };
-    const nextAutoFilledFields = new Set(autoFilledFields);
-    const sourceValues = translations[source];
-
-    for (const field of ["name", "category", "description"] as const) {
-      nextAutoFilledFields.delete(translationFieldKey(source, field));
-      if (!sourceValues[field].trim()) continue;
-      for (const target of locales) {
-        if (target === source) continue;
-        const key = translationFieldKey(target, field);
-        if (!translations[target][field].trim() || nextAutoFilledFields.has(key)) {
-          translations[target] = { ...translations[target], [field]: sourceValues[field] };
-          nextAutoFilledFields.add(key);
-        }
-      }
-    }
-
-    setTranslationSource(source);
-    setForm({ ...form, translations });
-    setAutoFilledFields(nextAutoFilledFields);
-  }
-
-  function copyMissingTranslations() {
-    const translations = { ...form.translations };
-    const nextAutoFilledFields = new Set(autoFilledFields);
-    const sourceValues = translations[translationSource];
-
-    for (const field of ["name", "category", "description"] as const) {
-      if (!sourceValues[field].trim()) continue;
-      for (const target of locales) {
-        if (target === translationSource || translations[target][field].trim()) continue;
-        translations[target] = { ...translations[target], [field]: sourceValues[field] };
-        nextAutoFilledFields.add(translationFieldKey(target, field));
-      }
-    }
-
-    setForm({ ...form, translations });
-    setAutoFilledFields(nextAutoFilledFields);
+    setForm({ ...form, slug, translations });
   }
 
   async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
@@ -248,9 +226,11 @@ export function AdminProductManager({
           headers: { Authorization: `Bearer ${token}` },
           body,
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(`${file.name}: ${result.error ?? "Image upload failed."}`);
-        setForm((current) => ({ ...current, imageUrls: [...current.imageUrls, result.imageUrl] }));
+        const result = await readApiResponse(response, labels.invalidResponse);
+        if (!response.ok) throw new Error(`${file.name}: ${getApiError(result, "Image upload failed.")}`);
+        if (typeof result.imageUrl !== "string") throw new Error(labels.invalidResponse);
+        const imageUrl = result.imageUrl;
+        setForm((current) => ({ ...current, imageUrls: [...current.imageUrls, imageUrl] }));
         uploaded += 1;
       }
       setNotice(labels.imageUploaded.replace("{count}", String(uploaded)));
@@ -305,6 +285,11 @@ export function AdminProductManager({
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) {
+      setError(labels.slugInvalid);
+      setNotice("");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -324,12 +309,12 @@ export function AdminProductManager({
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not save product.");
+      const result = await readApiResponse(response, labels.invalidResponse);
+      if (!response.ok) throw new Error(getApiError(result, "Could not save product."));
       setNotice(editingId ? labels.productUpdated : labels.productCreated);
       setEditingId(null);
       setForm(emptyForm());
-      setAutoFilledFields(new Set());
+      setSlugManuallyEdited(false);
       await refreshProducts();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save product.");
@@ -348,8 +333,8 @@ export function AdminProductManager({
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ id: product.id }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not delete product.");
+      const result = await readApiResponse(response, labels.invalidResponse);
+      if (!response.ok) throw new Error(getApiError(result, "Could not delete product."));
       setNotice(labels.productDeleted);
       if (editingId === product.id) cancelEdit();
       await refreshProducts();
@@ -434,7 +419,28 @@ export function AdminProductManager({
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="sm:col-span-2 text-sm font-medium">{labels.slug}
-            <input required value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="usb-c-cable" className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 px-3 py-2.5" />
+            <input
+              required
+              value={form.slug}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value.trim()) {
+                  setSlugManuallyEdited(true);
+                  setForm({ ...form, slug: value });
+                  return;
+                }
+                const nameForSlug = form.translations.en.name.trim()
+                  || form.translations.ar.name.trim()
+                  || form.translations.ckb.name.trim();
+                setSlugManuallyEdited(false);
+                setForm({
+                  ...form,
+                  slug: slugifyProductName(nameForSlug) || `item-${Date.now()}`,
+                });
+              }}
+              placeholder="usb-c-cable"
+              className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 px-3 py-2.5"
+            />
           </label>
           <label className="text-sm font-medium">{labels.priceCents}
             <input required type="number" min="0" step="1" value={form.priceCents} onChange={(event) => setForm({ ...form, priceCents: event.target.value })} className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2.5" />
@@ -466,21 +472,6 @@ export function AdminProductManager({
                 className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold ${busy || form.imageUrls.length >= maxProductImages ? "pointer-events-none opacity-50" : ""}`}
               >
                 {labels.gallery}
-              </label>
-              <input
-                id="product-camera-capture"
-                type="file"
-                accept={imageAccept}
-                capture="environment"
-                disabled={busy || form.imageUrls.length >= maxProductImages}
-                onChange={uploadImages}
-                className="sr-only"
-              />
-              <label
-                htmlFor="product-camera-capture"
-                className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold ${busy || form.imageUrls.length >= maxProductImages ? "pointer-events-none opacity-50" : ""}`}
-              >
-                {labels.camera}
               </label>
             </div>
             <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row">
@@ -554,37 +545,7 @@ export function AdminProductManager({
           </label>
         </div>
 
-        <div className="mt-6 rounded-xl bg-cream/60 p-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <label className="text-sm font-medium">
-              {labels.translationSource}
-              <select
-                value={translationSource}
-                onChange={(event) => {
-                  const source = locales.find((language) => language === event.target.value);
-                  if (source) changeTranslationSource(source);
-                }}
-                disabled={busy}
-                className="mt-1 min-h-11 w-full rounded-lg border border-ink/15 bg-white px-3 py-2 sm:w-auto"
-              >
-                {locales.map((language) => (
-                  <option key={language} value={language}>{localeNames[language]}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={copyMissingTranslations}
-              disabled={busy}
-              className="min-h-11 rounded-full border border-ink/15 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
-            >
-              {labels.copyMissingTranslations}
-            </button>
-          </div>
-          <p className="mt-2 text-xs leading-5 text-ink/60">{labels.translationHelp}</p>
-        </div>
-
-        <div className="mt-4 space-y-4">
+        <div className="mt-6 space-y-4">
           {locales.map((language) => (
             <fieldset key={language} className="rounded-xl border border-ink/10 p-3">
               <legend className="px-1 text-sm font-semibold uppercase">{language}</legend>

@@ -48,13 +48,19 @@ function specifications(value: unknown): Prisma.InputJsonValue | typeof Prisma.J
   if (value === undefined || value === null || value === "") return Prisma.JsonNull;
   let parsed = value;
   if (typeof value === "string") {
-    try {
-      parsed = JSON.parse(value);
-    } catch {
-      throw new Error("Specifications must be valid JSON.");
+    const text = value.trim();
+    if (!text) return Prisma.JsonNull;
+    if (!text.startsWith("{") && !text.startsWith("[")) {
+      parsed = { details: text };
+    } else {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error("Specifications must be a valid JSON object or plain text.");
+      }
     }
   }
-  if (!isRecord(parsed)) throw new Error("Specifications must be a JSON object.");
+  if (!isRecord(parsed)) throw new Error("Specifications must be a JSON object or plain text.");
 
   const entries = Object.entries(parsed);
   if (entries.length > 40) throw new Error("Add no more than 40 specification fields.");
